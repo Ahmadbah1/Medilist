@@ -1,0 +1,14 @@
+{
+  "name": "PharmaShare 🇨🇲",
+  "short_name": "PharmaShare",
+  "description": "Initiative citoyenne pour un avenir radieux — trouver un prix, partager un prix, vérifier l'information, comparer les prix.",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0e7a5f",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "name": "pharmashare",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "PharmaShare — Initiative citoyenne pour un avenir radieux (Cameroun)",
+  "scripts": {
+    "dev": "node server/index.js",
+    "start": "NODE_ENV=production node server/index.js",
+    "seed": "node server/seed.js",
+    "build": "vite build client --outDir dist --emptyOutDir",
+    "client-dev": "vite client",
+    "test": "node tests/e2e.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.7",
+    "express": "^4.21.1",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.5.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^5.4.11"
+  }
+}

@@ -1,0 +1,21 @@
+services:
+  pharmashare:
+    build: .
+    container_name: pharmashare
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      # OBLIGATOIRE en production : secret fort et stable.
+      # Générez-en un : openssl rand -hex 32
+      JWT_SECRET: ${JWT_SECRET:-changez-ce-secret-en-production}
+    volumes:
+      # La base SQLite et les preuves doivent survivre aux redéploiements.
+      - pharmashare_data:/app/data
+      - pharmashare_uploads:/app/server/data/uploads
+
+volumes:
+  pharmashare_data:
+  pharmashare_uploads:
