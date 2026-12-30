@@ -139,8 +139,18 @@ docker compose up -d --build
   seules données d'état. Sauvegardez le fichier SQLite régulièrement (arrêt bref ou `.backup`).
 - Variables : `PORT`, `NODE_ENV=production`, `JWT_SECRET`, `MEDILIST_DB` (optionnel), `SMTP_*` + `APP_URL` (optionnel, voir ci-dessous).
 - Sans Docker : tout hôte Node 22 avec volume persistant fonctionne (`npm ci && npm run build && npm start`).
-- Les serveurs *serverless* éphémères ne conviennent pas à cette architecture (base fichier) : préférer
-  un conteneur/un VPS — c'est aussi l'option la moins coûteuse pour ce modèle.
+- Les serveurs *serverless* éphémères ne conviennent pas à la production de cette architecture
+  (base fichier) : préférer un conteneur/un VPS — c'est aussi l'option la moins coûteuse pour ce modèle.
+  (Une démo jetable sur Vercel est toutefois possible, voir ci-dessous.)
+
+### Déploiement Vercel (démonstration uniquement)
+
+Le dépôt inclut `vercel.json` (build Vite vers `client/dist`, `/api/*` réécrit vers la fonction serverless
+`api/index.js`) : le site se déploie et fonctionne, mais le disque Vercel est **éphémère** — la base SQLite
+et les preuves vivent dans `/tmp` et sont re-seedées à froid ; comptes et contributions créés ne persistent
+pas entre les redémarrages de conteneurs. Pensez à définir `JWT_SECRET` (et `APP_URL`, `SMTP_*`) dans
+**Settings → Environment Variables** du projet Vercel. Pour un usage réel, déployer l'image Docker sur un
+hôte avec volume persistant.
 
 ### Mise en production — points de vigilance
 
