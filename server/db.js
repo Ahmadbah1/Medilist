@@ -6,11 +6,15 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = join(__dirname, '..', 'data');
-mkdirSync(DATA_DIR, { recursive: true });
+// Sur Vercel, le système de fichiers du projet est en lecture seule sauf /tmp :
+// la base y est alors éphémère (mode démonstration, re-seedée à froid).
+const ON_VERCEL = Boolean(process.env.VERCEL);
+if (!ON_VERCEL) mkdirSync(DATA_DIR, { recursive: true });
 
 // MEDILIST_DB prioritaire ; PHARMASHARE_DB accepté pour compatibilité des anciens déploiements
-export const DB_PATH = process.env.MEDILIST_DB || process.env.PHARMASHARE_DB || join(DATA_DIR, 'medilist.db');
-// (ancien nom de variable conservé volontairement ci-dessus)
+export const DB_PATH =
+  process.env.MEDILIST_DB || process.env.PHARMASHARE_DB ||
+  (ON_VERCEL ? '/tmp/medilist.db' : join(DATA_DIR, 'medilist.db'));
 
 export const db = new DatabaseSync(DB_PATH);
 db.exec('PRAGMA journal_mode = WAL;');

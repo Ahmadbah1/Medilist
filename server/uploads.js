@@ -7,7 +7,10 @@ import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-export const UPLOAD_DIR = join(__dirname, '..', 'data', 'uploads');
+// Vercel : FS projet en lecture seule → /tmp (éphémère). UPLOAD_DIR peut forcer un chemin.
+export const UPLOAD_DIR =
+  process.env.UPLOAD_DIR ||
+  (process.env.VERCEL ? '/tmp/medilist-uploads' : join(__dirname, '..', 'data', 'uploads'));
 mkdirSync(UPLOAD_DIR, { recursive: true });
 
 const ALLOWED = {

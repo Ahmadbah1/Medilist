@@ -13,6 +13,7 @@ import {
 import { rateLimit } from '../middleware/rateLimit.js';
 import { asyncHandler, badRequest, clean, isValidEmail, isValidPassword, isValidPhone } from './helpers.js';
 import { recalculateReputation } from '../trust.js';
+import { sendPasswordResetEmail, resetUrlFor, isMailConfigured } from '../mail.js';
 
 const router = Router();
 const RL = () => getConfig('rateLimit');
@@ -21,11 +22,8 @@ function makeToken() {
   return randomUUID() + randomUUID().replace(/-/g, '');
 }
 
-// Environnement de démonstration : pas de service d'e-mail externe.
-// Le jeton est renvoyé pour permettre le test complet du parcours.
-function deliverToken(email, token, purpose) {
-  console.log(`[mail:stub] ${purpose} pour ${email} -> ${token}`);
-}
+// Envoi du lien de réinitialisation : voir server/mail.js (SMTP configurable,
+// repli « stub » en logs si aucun SMTP n'est défini).
 
 // POST /api/auth/register
 router.post(
@@ -115,7 +113,7 @@ router.get(
 router.post(
   '/forgot-password',
   rateLimit('forgot', 10),
-  asyncHandler((req, res) => {
+  asyncHandler(async (req, res) => {
     const email = clean(req.body.email, 120).toLowerCase();
     const user = db.prepare('SELECT * FROM users WHERE lower(email) = ?').get(email);
     if (user) {
@@ -126,12 +124,15 @@ router.post(
         'RESET_PASSWORD',
         new Date(Date.now() + 3600000).toISOString().slice(0, 19).replace('T', ' ')
       );
-      deliverToken(email, token, 'RESET_PASSWORD');
+      await sendPasswordResetEmail(email, resetUrlFor(req, token));
     }
-    // Ne jamais révéler si l'e-mail existe
-    const demo = getConfig('demo_mode');
+    // Ne jamais révéler si l'e-mail existe.
+    // Le jeton n'est exposé dans la réponse qu'en mode démonstration ET sans
+    // SMTP configuré : sinon, toute personne connaissant l'e-mail pourrait
+    // réinitialiser le compte. ('0' doit rester désactivé : contrôle strict.)
+    const demo = getConfig('demo_mode') === '1' || getConfig('demo_mode') === 1;
     const payload = { ok: true, message: 'Si un compte existe, un lien a été envoyé.' };
-    if (demo && user) {
+    if (demo && user && !isMailConfigured()) {
       const row = db.prepare('SELECT token FROM token WHERE userId = ? ORDER BY id DESC LIMIT 1').get(user.id);
       if (row) payload.devToken = row.token;
     }
