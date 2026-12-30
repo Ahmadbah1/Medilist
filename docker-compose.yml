@@ -11,6 +11,13 @@ services:
       # OBLIGATOIRE en production : secret fort et stable.
       # Générez-en un : openssl rand -hex 32
       JWT_SECRET: ${JWT_SECRET:-changez-ce-secret-en-production}
+      # E-mail de récupération (Brevo SMTP gratuit) — vide = mode stub (logs), pour le développement
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-MediList <no-reply@localhost>}
+      APP_URL: ${APP_URL:-}
     volumes:
       # La base SQLite et les preuves doivent survivre aux redéploiements.
       - medilist_data:/app/data

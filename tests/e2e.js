@@ -21,7 +21,7 @@ function check(name, cond, detail = '') {
 
 // Petit client HTTP avec cookies (double-submit CSRF comme le navigateur)
 class Client {
-  constructor() { this.cookies = new Map(); }
+  constructor(base = BASE) { this.cookies = new Map(); this.base = base; }
   cookieHeader() { return [...this.cookies.entries()].map(([k, v]) => `${k}=${v}`).join('; '); }
   storeCookies(res) {
     const set = typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : [res.headers.get('set-cookie') || ''];
@@ -47,7 +47,7 @@ class Client {
     let payload;
     if (form) payload = form;
     else if (body !== undefined) { headers['content-type'] = 'application/json'; payload = JSON.stringify(body); }
-    const res = await fetch(BASE + path, { method, headers, body: payload });
+    const res = await fetch(this.base + path, { method, headers, body: payload });
     this.storeCookies(res);
     const text = await res.text();
     let json = null;
@@ -73,10 +73,10 @@ async function loginAs(username, password = 'demo12345') {
   return { client: c, user: r.json.user };
 }
 
-async function waitHealth(proc) {
+async function waitHealth(proc, port = PORT) {
   for (let i = 0; i < 60; i++) {
     try {
-      const r = await fetch(`http://127.0.0.1:${PORT}/api/health`);
+      const r = await fetch(`http://127.0.0.1:${port}/api/health`);
       if (r.ok) return true;
     } catch { /* pas encore prêt */ }
     if (proc.exitCode !== null) return false;
@@ -87,7 +87,7 @@ async function waitHealth(proc) {
 
 const proc = spawn(process.execPath, ['server/index.js'], {
   cwd: join(process.cwd()),
-  env: { ...process.env, PORT: String(PORT), MEDILIST_DB: dbPath, NODE_ENV: 'test' },
+  env: { ...process.env, PORT: String(PORT), MEDILIST_DB: dbPath, NODE_ENV: 'test', SMTP_HOST: '', SMTP_USER: '', SMTP_PASS: '' },
   stdio: ['ignore', 'pipe', 'pipe']
 });
 let serverLog = '';
@@ -137,6 +137,8 @@ try {
     check('connexion avec le nouveau mot de passe -> 200', rl.status === 200);
     await relogin.post('/auth/change-password', { current: 'newpass12345', next: 'demo12345' });
   }
+  await new Promise((r) => setTimeout(r, 200));
+  check('sans SMTP : lien de réinitialisation journalisé ([mail:stub])', serverLog.includes('[mail:stub]'));
 
   console.log('\n[Médicaments / recherche]');
   r = await visitor.get('/medicines?q=parac%C3%A9tamol');
@@ -273,6 +275,33 @@ try {
   check('déconnexion -> 200', r.status === 200);
   r = await out.get('/auth/me');
   check('/auth/me après déconnexion -> 401', r.status === 401);
+
+  console.log('\n[E-mail SMTP (Brevo) — échec géré, aucun jeton exposé]');
+  const PORT2 = PORT + 1;
+  const proc2 = spawn(process.execPath, ['server/index.js'], {
+    cwd: process.cwd(),
+    env: { ...process.env, PORT: String(PORT2), MEDILIST_DB: join(tmp, 'test-mail.db'), NODE_ENV: 'test',
+      SMTP_HOST: '127.0.0.1', SMTP_PORT: '9', SMTP_USER: 'test', SMTP_PASS: 'test',
+      SMTP_FROM: 'MediList <no-reply@medilist.test>', APP_URL: `http://127.0.0.1:${PORT2}` },
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  proc2.stdout.on('data', (d) => { serverLog += d; });
+  proc2.stderr.on('data', (d) => { serverLog += d; });
+  try {
+    const up2 = await waitHealth(proc2, PORT2);
+    check('2e instance (SMTP configuré, injoignable) démarrée', up2);
+    const mailClient = new Client(`http://127.0.0.1:${PORT2}/api`);
+    const rf = await mailClient.post('/auth/forgot-password', { email: 'member@medilist-demo.cm' });
+    check('SMTP injoignable -> réponse générique 200 (pas de 500)', rf.status === 200 && !!rf.json.message, JSON.stringify(rf.json));
+    check('SMTP configuré -> devToken JAMAIS exposé, même en mode démo', !rf.json.devToken, JSON.stringify(rf.json));
+    const rh = await mailClient.get('/health');
+    check('serveur toujours vivant après l\'échec d\'envoi', rh.status === 200);
+    await new Promise((r) => setTimeout(r, 200));
+    check("échec d'envoi journalisé côté serveur ([mail])", serverLog.includes('[mail] Échec'));
+  } finally {
+    proc2.kill('SIGTERM');
+    await new Promise((r) => setTimeout(r, 300));
+  }
 } catch (e) {
   failed++;
   console.error('Erreur pendant les tests :', e);

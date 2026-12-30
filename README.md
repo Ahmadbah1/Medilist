@@ -24,6 +24,7 @@ pas de serveur séparé). Le choix suit le principe « utiliser la plateforme de
 | Base de données | SQLite via `node:sqlite` intégré à Node (un fichier, WAL, clés étrangères) |
 | Authentification | JWT en cookie `httpOnly` + CSRF double-submit, mots de passe `bcryptjs` |
 | Stockage des preuves | Fichiers sur disque (volume persistant), validation MIME/taille |
+| E-mail (récupération mot de passe) | SMTP configurable (ex. Brevo, plan gratuit 300/jour) ; repli « stub » (logs) sans configuration |
 | Hébergement | Un conteneur Docker (ou tout hôte Node 22) : voir déploiement |
 
 SQLite est intégré à Node 22 (`node:sqlite`) : aucune compilation native (donc aucun `better-sqlite3`),
@@ -136,7 +137,7 @@ docker compose up -d --build
 - L'application écoute sur `PORT` (défaut 3000) ; placez-la derrière votre reverse-proxy HTTPS habituel.
 - **Persistez les volumes** `data/` (base SQLite) et `server/data/uploads/` (preuves) : ce sont les
   seules données d'état. Sauvegardez le fichier SQLite régulièrement (arrêt bref ou `.backup`).
-- Variables : `PORT`, `NODE_ENV=production`, `JWT_SECRET`, `MEDILIST_DB` (optionnel).
+- Variables : `PORT`, `NODE_ENV=production`, `JWT_SECRET`, `MEDILIST_DB` (optionnel), `SMTP_*` + `APP_URL` (optionnel, voir ci-dessous).
 - Sans Docker : tout hôte Node 22 avec volume persistant fonctionne (`npm ci && npm run build && npm start`).
 - Les serveurs *serverless* éphémères ne conviennent pas à cette architecture (base fichier) : préférer
   un conteneur/un VPS — c'est aussi l'option la moins coûteuse pour ce modèle.
@@ -146,8 +147,12 @@ docker compose up -d --build
 1. Définir `JWT_SECRET` (le serveur journalise un avertissement s'il est absent en production).
 2. Désactiver le mode démonstration (`demo_mode`) via l'administration (SUPER_ADMIN) une fois les données
    réelles importées, et créer les vrais comptes staff (ne pas garder les comptes `demo12345`).
-3. Le jeton de réinitialisation affiché en mode démo (`devToken`) disparaît hors mode démo : brancher un
-   vrai service d'e-mail à ce moment-là (seul point d'intégration externe volontairement différé).
+3. **E-mail de récupération** : configurer un SMTP transactionnel (Brevo — plan gratuit 300 e-mails/jour :
+   `SMTP_HOST=smtp-relay.brevo.com`, `SMTP_PORT=587`, `SMTP_USER` = identifiant SMTP et `SMTP_PASS` = *clé SMTP*
+   du compte Brevo, `SMTP_FROM` = expéditeur vérifié, `APP_URL` = domaine public du site). Sans SMTP configuré,
+   le lien de réinitialisation reste écrit dans les logs du serveur (développement uniquement) et n'est exposé
+   à l'API (`devToken`) qu'en mode démonstration sans SMTP. Authentifier le domaine (SPF/DKIM) sinon les
+   e-mails partiront en spam.
 4. Images de preuve : validation stricte MIME/taille côté serveur ; compression/retrait EXIF non intégrés
    au MVP (pas de dépendance native) — à ajouter si le volume le justifie.
 5. PWA : manifeste fourni (`client/public/manifest.webmanifest`) ; un service worker reste optionnel.
