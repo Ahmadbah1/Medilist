@@ -1,0 +1,292 @@
+// MediList — tests bout-en-bout (auth, prix, confirmation, communauté, modération, permissions)
+// Démarre un serveur isolé sur une base SQLite temporaire, exécute les assertions, puis l'arrête.
+// Usage : npm test   (ou : node tests/e2e.js)   — variables : E2E_PORT (défaut 3199)
+
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const PORT = Number(process.env.E2E_PORT || 3199);
+const BASE = `http://127.0.0.1:${PORT}/api`;
+const tmp = mkdtempSync(join(tmpdir(), 'medilist-test-'));
+const dbPath = join(tmp, 'test.db');
+
+let passed = 0;
+let failed = 0;
+function check(name, cond, detail = '') {
+  if (cond) { passed++; console.log(`  ✓ ${name}`); }
+  else { failed++; console.log(`  ✗ ${name} ${detail ? '— ' + detail : ''}`); }
+}
+
+// Petit client HTTP avec cookies (double-submit CSRF comme le navigateur)
+class Client {
+  constructor() { this.cookies = new Map(); }
+  cookieHeader() { return [...this.cookies.entries()].map(([k, v]) => `${k}=${v}`).join('; '); }
+  storeCookies(res) {
+    const set = typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : [res.headers.get('set-cookie') || ''];
+    for (const c of set) {
+      if (!c) continue;
+      const [pair] = c.split(';');
+      const i = pair.indexOf('=');
+      if (i > 0) {
+        const name = pair.slice(0, i).trim();
+        const value = pair.slice(i + 1).trim();
+        if (value === '' || /Max-Age=0/i.test(c)) this.cookies.delete(name);
+        else this.cookies.set(name, value);
+      }
+    }
+  }
+  async raw(method, path, { body, form } = {}) {
+    if (method !== 'GET' && !this.cookies.get('ml_csrf')) await this.raw('GET', '/meta');
+    const headers = {};
+    const csrf = this.cookies.get('ml_csrf');
+    if (csrf && method !== 'GET') headers['x-csrf-token'] = csrf;
+    const cookie = this.cookieHeader();
+    if (cookie) headers.cookie = cookie;
+    let payload;
+    if (form) payload = form;
+    else if (body !== undefined) { headers['content-type'] = 'application/json'; payload = JSON.stringify(body); }
+    const res = await fetch(BASE + path, { method, headers, body: payload });
+    this.storeCookies(res);
+    const text = await res.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch { json = { raw: text }; }
+    return { status: res.status, json, headers: res.headers, text };
+  }
+  get(p) { return this.raw('GET', p); }
+  post(p, body = {}) { return this.raw('POST', p, { body }); }
+  put(p, body = {}) { return this.raw('PUT', p, { body }); }
+  del(p, body) { return this.raw('DELETE', p, body !== undefined ? { body } : {}); }
+  postForm(p, form) { return this.raw('POST', p, { form }); }
+}
+
+const PNG = Buffer.from(
+  '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c6360000000020001e221b7460000000049454e44ae426082',
+  'hex'
+);
+
+async function loginAs(username, password = 'demo12345') {
+  const c = new Client();
+  const r = await c.post('/auth/login', { identifier: username, password });
+  if (r.status !== 200) throw new Error(`login ${username} -> ${r.status} ${JSON.stringify(r.json)}`);
+  return { client: c, user: r.json.user };
+}
+
+async function waitHealth(proc) {
+  for (let i = 0; i < 60; i++) {
+    try {
+      const r = await fetch(`http://127.0.0.1:${PORT}/api/health`);
+      if (r.ok) return true;
+    } catch { /* pas encore prêt */ }
+    if (proc.exitCode !== null) return false;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  return false;
+}
+
+const proc = spawn(process.execPath, ['server/index.js'], {
+  cwd: join(process.cwd()),
+  env: { ...process.env, PORT: String(PORT), MEDILIST_DB: dbPath, NODE_ENV: 'test' },
+  stdio: ['ignore', 'pipe', 'pipe']
+});
+let serverLog = '';
+proc.stdout.on('data', (d) => { serverLog += d; });
+proc.stderr.on('data', (d) => { serverLog += d; });
+
+try {
+  const up = await waitHealth(proc);
+  check('serveur démarré (base temporaire, seed démo)', up, serverLog.slice(-500));
+  if (!up) throw new Error('Serveur indisponible');
+
+  const visitor = new Client();
+
+  console.log('\n[Auth]');
+  let r = await visitor.get('/meta');
+  check('GET /api/meta -> demoMode', r.status === 200 && r.json.demoMode === true, JSON.stringify(r.json));
+  check('cookie CSRF émis sur lecture sûre', visitor.cookies.has('ml_csrf'));
+
+  const suffix = String(Date.now()).slice(-6);
+  const testUserClient = new Client();
+  r = await testUserClient.post('/auth/register', {
+    username: `testeur${suffix}`, email: `testeur${suffix}@example.com`, phone: '+237612345678', password: 'testpass123'
+  });
+  check('inscription -> 201 MEMBER', r.status === 201 && r.json.user?.role === 'MEMBER', JSON.stringify(r.json));
+  const testUserId = r.json.user?.id;
+
+  const bad = new Client();
+  r = await bad.post('/auth/login', { identifier: 'member', password: 'mauvais' });
+  check('mauvais mot de passe -> 401', r.status === 401);
+
+  const { client: member, user: memberUser } = await loginAs('member');
+  const { client: member2 } = await loginAs('member2');
+  const { client: pharmacienne } = await loginAs('pharmacienne');
+  const { client: moderator } = await loginAs('moderator');
+  const { client: admin } = await loginAs('admin');
+  const { client: superadmin } = await loginAs('superadmin');
+  check('connexions démo (member, pharmacienne, modérateur, admin, super-admin)', !!memberUser);
+
+  r = await visitor.post('/auth/forgot-password', { email: 'member@medilist-demo.cm' });
+  check('mot de passe oublié -> jeton démo renvoyé (mode démo)', r.status === 200 && !!r.json.devToken);
+  if (r.json.devToken) {
+    const resetClient = new Client();
+    const rr = await resetClient.post('/auth/reset-password', { token: r.json.devToken, password: 'newpass12345' });
+    check('réinitialisation -> 200', rr.status === 200);
+    const relogin = new Client();
+    const rl = await relogin.post('/auth/login', { identifier: 'member', password: 'newpass12345' });
+    check('connexion avec le nouveau mot de passe -> 200', rl.status === 200);
+    await relogin.post('/auth/change-password', { current: 'newpass12345', next: 'demo12345' });
+  }
+
+  console.log('\n[Médicaments / recherche]');
+  r = await visitor.get('/medicines?q=parac%C3%A9tamol');
+  check('recherche accentuée « paracétamol »', r.status === 200 && r.json.medicines.some((m) => m.id === 1), JSON.stringify(r.json).slice(0, 200));
+  r = await visitor.get('/medicines?q=DOLIPRANE');
+  check('recherche par alias (DOLIPRANE)', r.status === 200 && r.json.total >= 1);
+  r = await visitor.get('/medicines/1');
+  const prices = r.json.prices || [];
+  check('fiche médicament : prix triés croissants par défaut', prices.every((p, i) => i === 0 || prices[i - 1].price <= p.price), prices.map((p) => p.price).join(','));
+  check('fiche médicament : statistiques réelles (min/médiane/max)', r.json.stats?.min === 500);
+
+  r = await visitor.get('/geography/regions');
+  check('10 régions du Cameroun', r.json.regions?.length === 10, String(r.json.regions?.length));
+  r = await visitor.get('/stats');
+  check('statistiques publiques (régions=10, pharmacies>0)', r.json.stats?.regions === 10 && r.json.stats?.pharmacies > 0);
+
+  console.log('\n[Publication de prix + preuve]');
+  const formBad = new FormData();
+  formBad.append('medicineId', '1'); formBad.append('pharmacyId', '2'); formBad.append('price', '0');
+  formBad.append('availability', 'AVAILABLE'); formBad.append('priceType', 'REGULAR'); formBad.append('observedAt', '2026-12-29 10:00:00');
+  r = await member.postForm('/prices', formBad);
+  check('prix = 0 refusé (400)', r.status === 400, JSON.stringify(r.json));
+
+  const form = new FormData();
+  form.append('medicineId', '1'); form.append('pharmacyId', '2'); form.append('price', '615');
+  form.append('availability', 'AVAILABLE'); form.append('priceType', 'PROMOTIONAL'); form.append('observedAt', '2026-12-29 10:00:00');
+  form.append('proofType', 'RECEIPT');
+  form.append('proof', new Blob([PNG], { type: 'image/png' }), 'recu.png');
+  r = await member.postForm('/prices', form);
+  check('publication avec preuve -> 201', r.status === 201, JSON.stringify(r.json));
+  const newPrice = r.json.priceReport;
+  check('type PROMOTIONAL conservé (distingué)', newPrice?.priceType === 'PROMOTIONAL');
+  check('preuve rattachée', !!newPrice?.proof?.url);
+  if (newPrice?.proof) {
+    const pf = await fetch(`http://127.0.0.1:${PORT}` + newPrice.proof.url);
+    const buf = Buffer.from(await pf.arrayBuffer());
+    check('fichier de preuve servi (PNG)', pf.status === 200 && buf[0] === 0x89 && buf[1] === 0x50);
+  }
+  const newPriceId = newPrice?.id;
+
+  console.log('\n[Confirmations — règles anti-manipulation]');
+  r = await member.post(`/prices/${newPriceId}/confirm`, {});
+  check('auto-confirmation de l\'auteur -> 403', r.status === 403, JSON.stringify(r.json));
+
+  r = await testUserClient.post(`/prices/${newPriceId}/confirm`, { userId: moderatorUserIdSafe(r) });
+  check('confirmation par un autre utilisateur -> 201 (faux userId ignoré)', r.status === 201, JSON.stringify(r.json));
+  const trustAfter = r.json.trustScore;
+
+  r = await testUserClient.post(`/prices/${newPriceId}/confirm`, {});
+  check('double confirmation -> 400', r.status === 400);
+
+  // Le faux userId (modérateur) ne doit pas avoir consommé la confirmation du modérateur :
+  // ici member a publié, testeur a confirmé avec userId forgé = id du modérateur.
+  // Le modérateur peut donc encore confirmer légitimement.
+  r = await moderator.post(`/prices/${newPriceId}/confirm`, {});
+  check('confirmation du modérateur toujours possible (forgery ignorée) -> 201', r.status === 201, JSON.stringify(r.json));
+  check('Trust Score recalculé après confirmation', typeof r.json.trustScore === 'number' && r.json.trustScore >= trustAfter);
+
+  // Relevé seed #1 : auteur = member, pharmacie #1 dont pharmacienne est membre
+  r = await pharmacienne.post('/prices/1/confirm', {});
+  check('pharmacie -> relevé de sa propre pharmacie -> 403', r.status === 403, JSON.stringify(r.json));
+
+  r = await visitor.get(`/prices/${newPriceId}/history`);
+  check('historique Trust Score conservé (snapshots)', (r.json.trustHistory || []).length >= 2, String((r.json.trustHistory || []).length));
+
+  console.log('\n[Communauté]');
+  r = await member.post('/posts', { title: `Test E2E ${suffix}`, content: 'Contenu de test', type: 'DISCUSSION', medicineId: 1 });
+  check('création de publication -> 201', r.status === 201, JSON.stringify(r.json));
+  const postId = r.json.id;
+  r = await member2.post('/comments', { postId, content: 'Commentaire de test' });
+  check('commentaire -> 201', r.status === 201);
+  const commentId = r.json.id;
+  r = await member2.post(`/posts/${postId}/vote`, { type: 'UPVOTE' });
+  check('vote publication -> 200', r.status === 200);
+  r = await member2.post(`/posts/${postId}/save`, {});
+  check('sauvegarde -> 200', r.status === 200);
+  r = await member2.post(`/comments/${commentId}/vote`, { type: 'UPVOTE' });
+  check('vote commentaire -> 200', r.status === 200);
+  r = await member2.post(`/medicines/1/follow`, {});
+  check('suivi de médicament -> 200', r.status === 200);
+
+  console.log('\n[Signalement + modération]');
+  r = await member2.post('/reports', { targetType: 'POST', targetId: postId, reason: 'SPAM', description: 'test e2e' });
+  check('signalement déposé -> 201', r.status === 201, JSON.stringify(r.json));
+  const reportId = r.json.id;
+  r = await member.post('/reports', { targetType: 'PRICE_REPORT', targetId: newPriceId, reason: 'FALSE_PRICE', description: 'test' });
+  const priceReportId2 = r.json.id;
+  check('signalement de prix déposé (sans effet auto sur le Trust)', r.status === 201);
+  r = await visitor.get(`/prices/${newPriceId}`);
+  check('Trust Score inchangé par le seul signalement', r.json.priceReport?.trustScore >= trustAfter);
+
+  r = await member.get('/moderation/dashboard');
+  check('MEMBER -> dashboard modération -> 403', r.status === 403);
+  r = await moderator.get('/moderation/dashboard');
+  check('MODERATOR -> dashboard modération -> 200', r.status === 200);
+  r = await moderator.post(`/reports/${reportId}/review`, { decision: 'APPROVED', resolution: 'test e2e' });
+  check('modérateur approuve le signalement -> 200', r.status === 200);
+  r = await visitor.get(`/posts/${postId}`);
+  check('publication approuvée masquée pour les visiteurs (404)', r.status === 404);
+  r = await moderator.post(`/reports/${priceReportId2}/review`, { decision: 'APPROVED', resolution: 'test e2e prix' });
+  check('signalement de prix approuvé -> relevé en revue', r.status === 200);
+  r = await moderator.get('/moderation/actions');
+  check('historique des actions de modération (audit)', r.status === 200 && (r.json.actions || []).length >= 1);
+  r = await moderator.get('/moderation/audit');
+  check('journal d\'audit accessible (staff)', r.status === 200);
+
+  console.log('\n[Permissions / administration]');
+  r = await member.get('/admin/dashboard');
+  check('MEMBER -> admin -> 403', r.status === 403);
+  r = await member.put(`/admin/users/${testUserId}/role`, { role: 'ADMIN' });
+  check('MEMBER tentant de se promouvoir ADMIN -> 403', r.status === 403);
+  r = await admin.get('/admin/dashboard');
+  check('ADMIN -> dashboard -> 200 (chiffres réels)', r.status === 200 && r.json.counts?.regions !== undefined || r.json.counts?.medicines >= 10);
+  r = await admin.put('/admin/config', { config: { demo_mode: '1' } });
+  check('ADMIN (non super) -> modification config -> 403', r.status === 403, JSON.stringify(r.json));
+  r = await superadmin.put('/admin/config', { config: { demo_mode: '1' } });
+  check('SUPER_ADMIN -> modification config -> 200', r.status === 200, JSON.stringify(r.json));
+
+  console.log('\n[Confidentialité]');
+  r = await visitor.get(`/users/${memberUser.id}`);
+  check('profil public sans e-mail/téléphone',
+    r.status === 200 && !('email' in (r.json.user || {})) && !('phone' in (r.json.user || {})), JSON.stringify(r.json.user || {}));
+  r = await visitor.get('/users/search?q=mem');
+  check('recherche d\'utilisateurs requiert une session (401/403)', [401, 403].includes(r.status), String(r.status));
+  r = await member.get('/users/search?q=mem');
+  check('recherche d\'utilisateurs (connecté) -> 200', r.status === 200 && Array.isArray(r.json.users));
+
+  console.log('\n[Notifications / déconnexion]');
+  r = await member.get('/notifications/unread-count');
+  check('compteur de notifications', r.status === 200 && typeof r.json.unread === 'number');
+  const out = new Client();
+  await out.post('/auth/login', { identifier: 'member2', password: 'demo12345' });
+  r = await out.post('/auth/logout', {});
+  check('déconnexion -> 200', r.status === 200);
+  r = await out.get('/auth/me');
+  check('/auth/me après déconnexion -> 401', r.status === 401);
+} catch (e) {
+  failed++;
+  console.error('Erreur pendant les tests :', e);
+  console.error('--- log serveur (fin) ---\n' + serverLog.slice(-2000));
+} finally {
+  proc.kill('SIGTERM');
+  await new Promise((r) => setTimeout(r, 400));
+  try { rmSync(tmp, { recursive: true, force: true }); } catch { /* ignore */ }
+}
+
+console.log(`\nRésultat : ${passed} réussis, ${failed} échec(s).`);
+process.exit(failed ? 1 : 0);
+
+function moderatorUserIdSafe(r) {
+  // id quelconque forgé (le serveur doit l'ignorer) — 3 = moderator en seed
+  return 3;
+}

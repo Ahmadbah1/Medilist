@@ -1,0 +1,69 @@
+// Notifications : nouveau prix suivi, confirmations, commentaires, modération, re-vérification
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { api, timeAgo } from '../api.js';
+import { useAuth, useToast } from '../AuthContext.jsx';
+import { useAsync } from '../hooks.js';
+import { Loading, EmptyState } from '../components/ui.jsx';
+
+const ICONS = {
+  PRICE_CONFIRMED: '✓',
+  PRICE_REPORTED: '⚠',
+  COMMENT_REPLY: '💬',
+  FOLLOWED_MEDICINE_UPDATE: '💊',
+  MODERATION_ACTION: '🛡',
+  SYSTEM: 'ℹ'
+};
+
+export default function Notifications() {
+  const { user } = useAuth();
+  const { showToast } = useToast();
+  const navigate = useNavigate();
+  const [tick, setTick] = useState(0);
+  const { data, loading } = useAsync(() => api.get('/notifications?limit=100'), [tick]);
+
+  async function markAllRead() {
+    try { await api.post('/notifications/read', {}); setTick((t) => t + 1); }
+    catch (e) { showToast(e.message, 'error'); }
+  }
+
+  async function open(n) {
+    try { await api.post('/notifications/read', { ids: [n.id] }); } catch {}
+    if (n.entityType === 'PRICE_REPORT') navigate(`/prix/${n.entityId}`);
+    else if (n.entityType === 'POST') navigate(`/publications/${n.entityId}`);
+    else if (n.entityType === 'COMMENT') navigate(`/publications/${n.entityId}`);
+    else if (n.entityType === 'USER') navigate(`/utilisateurs/${n.entityId}`);
+    else if (n.entityType === 'PHARMACY') navigate(`/pharmacies/${n.entityId}`);
+  }
+
+  if (!user) {
+    return <div className="container"><div className="card center mt"><p>Connectez-vous pour voir vos notifications.</p><Link className="btn primary" to="/connexion">Se connecter</Link></div></div>;
+  }
+  if (loading && !data) return <div className="container"><Loading /></div>;
+  const items = data?.notifications || [];
+
+  return (
+    <div className="container">
+      <div className="page-head">
+        <h1>Notifications</h1>
+        <p className="muted">{data?.unread || 0} non lue(s) — limitées pour éviter le spam.</p>
+      </div>
+      <button className="btn outline small mb" onClick={markAllRead}>Tout marquer comme lu</button>
+      {items.length === 0 ? <EmptyState title="Aucune notification">Vous serez notifié des confirmations, nouveaux prix suivis, commentaires et actions de modération.</EmptyState> : (
+        <div className="card">
+          {items.map((n) => (
+            <button key={n.id} className={`notif-item ${n.isRead ? '' : 'unread'}`} style={{ width: '100%', textAlign: 'left', background: 'transparent', border: 'none', borderBottom: '1px solid var(--line)', cursor: 'pointer', font: 'inherit' }} onClick={() => open(n)}>
+              <span style={{ fontSize: '1.25rem' }}>{ICONS[n.type] || '🔔'}</span>
+              <span style={{ flex: 1 }}>
+                <strong>{n.title}</strong>
+                <span style={{ display: 'block' }}>{n.message}</span>
+                <small>{timeAgo(n.createdAt)} · {n.type}</small>
+              </span>
+              {!n.isRead && <span className="badge info">Nouveau</span>}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

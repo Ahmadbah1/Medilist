@@ -1,0 +1,8 @@
+node_modules
+.git
+data
+server/data
+client/dist
+.env
+*.log
+coverage
