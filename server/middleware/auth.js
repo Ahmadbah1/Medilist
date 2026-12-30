@@ -3,9 +3,9 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { db, now } from '../db.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'pharmashare-dev-secret-change-me';
-const COOKIE = 'ps_token';
-const CSRF_COOKIE = 'ps_csrf';
+const JWT_SECRET = process.env.JWT_SECRET || 'medilist-dev-secret-change-me';
+const COOKIE = 'ml_token';
+const CSRF_COOKIE = 'ml_csrf';
 
 export function hashPassword(pw) {
   return bcrypt.hashSync(pw, 10);

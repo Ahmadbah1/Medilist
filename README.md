@@ -1,11 +1,13 @@
-# PharmaShare 🇨🇲
+# MediList 🇨🇲
+
+<p align="center"><img src="client/public/logo-full.png" alt="Logo MediList — capsule rouge et blanche sur fond vert" width="150"></p>
 
 **Initiative citoyenne pour un avenir radieux**
 
 Application web full-stack de comparaison communautaire de prix de médicaments au Cameroun :
 trouver un prix → partager un prix → vérifier l'information → comparer les prix.
 
-PharmaShare est une plateforme citoyenne, collaborative et informative. Ce n'est **pas** une pharmacie
+MediList est une plateforme citoyenne, collaborative et informative. Ce n'est **pas** une pharmacie
 en ligne, ni un service de diagnostic, de prescription ou de recommandation médicale personnalisée.
 Les prix affichés sont des informations communautaires à vérifier auprès de la pharmacie ou d'un
 professionnel de santé.
@@ -87,7 +89,7 @@ npm start         # API + frontend sur http://localhost:3000
 
 Au premier démarrage, un jeu de données de démonstration est créé et **clairement identifié**
 « DONNÉE DE DÉMONSTRATION » (prix, pharmacies et utilisateurs fictifs — jamais présentés comme réels).
-La base est créée dans `data/pharmashare.db`.
+La base est créée dans `data/medilist.db`.
 
 Développement :
 
@@ -134,7 +136,7 @@ docker compose up -d --build
 - L'application écoute sur `PORT` (défaut 3000) ; placez-la derrière votre reverse-proxy HTTPS habituel.
 - **Persistez les volumes** `data/` (base SQLite) et `server/data/uploads/` (preuves) : ce sont les
   seules données d'état. Sauvegardez le fichier SQLite régulièrement (arrêt bref ou `.backup`).
-- Variables : `PORT`, `NODE_ENV=production`, `JWT_SECRET`, `PHARMASHARE_DB` (optionnel).
+- Variables : `PORT`, `NODE_ENV=production`, `JWT_SECRET`, `MEDILIST_DB` (optionnel).
 - Sans Docker : tout hôte Node 22 avec volume persistant fonctionne (`npm ci && npm run build && npm start`).
 - Les serveurs *serverless* éphémères ne conviennent pas à cette architecture (base fichier) : préférer
   un conteneur/un VPS — c'est aussi l'option la moins coûteuse pour ce modèle.

@@ -44,9 +44,9 @@ export default function Layout({ children }) {
       <header className="app-header">
         <div className="bar">
           <Link to="/" className="brand">
-            <span className="logo">+</span>
+            <img className="brand-logo" src="/logo-mark.png" alt="Logo MediList" width="36" height="36" />
             <span>
-              PharmaShare 🇨🇲
+              MediList 🇨🇲
               <small>Initiative citoyenne pour un avenir radieux</small>
             </span>
           </Link>
@@ -82,7 +82,7 @@ export default function Layout({ children }) {
 
       <div className="notice disclaimer">
         Les prix affichés sont des <strong>informations communautaires</strong>. Vérifiez toujours auprès de la pharmacie ou d'un
-        professionnel de santé. PharmaShare n'est ni une pharmacie en ligne, ni un service de diagnostic, de prescription ou de
+        professionnel de santé. MediList n'est ni une pharmacie en ligne, ni un service de diagnostic, de prescription ou de
         recommandation médicale personnalisée.
       </div>
 
@@ -90,7 +90,7 @@ export default function Layout({ children }) {
         <div className="container">
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
             <div>
-              <strong>PharmaShare 🇨🇲</strong>
+              <strong><img className="footer-logo" src="/logo-mark.png" alt="" width="26" height="26" /> MediList 🇨🇲</strong>
               <div>Initiative citoyenne pour un avenir radieux</div>
               <div>Trouver un prix → partager un prix → vérifier l'information → comparer les prix.</div>
             </div>
@@ -101,7 +101,7 @@ export default function Layout({ children }) {
             </div>
           </div>
           <div className="divider" />
-          <div>© {new Date().getFullYear()} PharmaShare — données communautaires, trust score indicatif, sans valeur certificative ni médicale.</div>
+          <div>© {new Date().getFullYear()} MediList — données communautaires, trust score indicatif, sans valeur certificative ni médicale.</div>
         </div>
       </footer>
 

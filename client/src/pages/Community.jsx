@@ -57,7 +57,7 @@ export default function Community() {
     <div className="container">
       <div className="page-head">
         <div className="breadcrumb"><Link to="/">Accueil</Link> › Communauté</div>
-        <h1>Communauté PharmaShare</h1>
+        <h1>Communauté MediList</h1>
         <p className="muted">Discussions, questions et alertes de prix entre citoyens. Aucun avis médical personnalisé : orientez-vous vers un professionnel de santé pour toute question de santé.</p>
       </div>
 

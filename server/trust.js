@@ -1,4 +1,4 @@
-// Moteur de confiance PharmaShare
+// Moteur de confiance MediList
 // - Réputation utilisateur (qualité générale des contributions)
 // - Trust Score (fiabilité d'un relevé de prix précis)
 // Les deux sont indépendants, ainsi que la vérification de la pharmacie.

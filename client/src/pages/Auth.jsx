@@ -18,7 +18,7 @@ export function Login() {
     e.preventDefault(); setBusy(true); setError('');
     try {
       await login(identifier.trim(), password);
-      showToast('Bienvenue sur PharmaShare 🇨🇲', 'success');
+      showToast('Bienvenue sur MediList 🇨🇲', 'success');
       navigate('/profil');
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
@@ -26,7 +26,7 @@ export function Login() {
 
   return (
     <div className="container" style={{ maxWidth: 480 }}>
-      <div className="page-head"><h1>Connexion</h1><p className="muted">Retrouvez vos prix, contributions et notifications.</p></div>
+      <div className="page-head center"><img className="auth-logo" src="/logo-full.png" alt="Logo MediList" width="92" height="89" /><h1>Connexion</h1><p className="muted">Retrouvez vos prix, contributions et notifications.</p></div>
       <form className="card" onSubmit={submit}>
         <Field label="E-mail ou nom d'utilisateur" required>
           <input value={identifier} onChange={(e) => setIdentifier(e.target.value)} autoComplete="username" required />
@@ -72,7 +72,7 @@ export function Register() {
 
   return (
     <div className="container" style={{ maxWidth: 520 }}>
-      <div className="page-head"><h1>Créer un compte</h1><p className="muted">Gratuit. Publiez des prix, confirmez ceux des autres, suivez des médicaments et recevez des notifications.</p></div>
+      <div className="page-head center"><img className="auth-logo" src="/logo-full.png" alt="Logo MediList" width="92" height="89" /><h1>Créer un compte</h1><p className="muted">Gratuit. Publiez des prix, confirmez ceux des autres, suivez des médicaments et recevez des notifications.</p></div>
       <form className="card" onSubmit={submit}>
         <Field label="Nom d'utilisateur" required help="Au moins 3 caractères, affiché publiquement.">
           <input value={form.username} onChange={(e) => set('username', e.target.value)} autoComplete="username" required minLength={3} />
@@ -119,7 +119,7 @@ export function ForgotPassword() {
 
   return (
     <div className="container" style={{ maxWidth: 480 }}>
-      <div className="page-head"><h1>Mot de passe oublié</h1></div>
+      <div className="page-head center"><img className="auth-logo" src="/logo-full.png" alt="Logo MediList" width="92" height="89" /><h1>Mot de passe oublié</h1></div>
       <form className="card" onSubmit={submit}>
         <Field label="E-mail" required>
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
@@ -164,7 +164,7 @@ export function ResetPassword() {
 
   return (
     <div className="container" style={{ maxWidth: 480 }}>
-      <div className="page-head"><h1>Nouveau mot de passe</h1></div>
+      <div className="page-head center"><img className="auth-logo" src="/logo-full.png" alt="Logo MediList" width="92" height="89" /><h1>Nouveau mot de passe</h1></div>
       <form className="card" onSubmit={submit}>
         <Field label="Jeton reçu" required>
           <textarea value={token} onChange={(e) => setToken(e.target.value)} style={{ minHeight: 60 }} />

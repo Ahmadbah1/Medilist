@@ -1,4 +1,4 @@
-// PharmaShare — couche base de données (node:sqlite, intégré à Node 22)
+// MediList — couche base de données (node:sqlite, intégré à Node 22)
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -8,7 +8,9 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = join(__dirname, '..', 'data');
 mkdirSync(DATA_DIR, { recursive: true });
 
-export const DB_PATH = process.env.PHARMASHARE_DB || join(DATA_DIR, 'pharmashare.db');
+// MEDILIST_DB prioritaire ; PHARMASHARE_DB accepté pour compatibilité des anciens déploiements
+export const DB_PATH = process.env.MEDILIST_DB || process.env.PHARMASHARE_DB || join(DATA_DIR, 'medilist.db');
+// (ancien nom de variable conservé volontairement ci-dessus)
 
 export const db = new DatabaseSync(DB_PATH);
 db.exec('PRAGMA journal_mode = WAL;');
@@ -22,7 +24,7 @@ db.exec(schema);
 // Configuration par défaut (seuils configurables)
 // ---------------------------------------------------------------------------
 const DEFAULT_CONFIG = {
-  site_name: 'PharmaShare',
+  site_name: 'MediList',
   slogan: 'Initiative citoyenne pour un avenir radieux',
   country: 'Cameroun',
   currency: 'XAF',
@@ -84,6 +86,8 @@ const DEFAULT_CONFIG = {
 
 const insertConfig = db.prepare('INSERT OR IGNORE INTO config (key, value) VALUES (?, ?)');
 for (const [k, v] of Object.entries(DEFAULT_CONFIG)) insertConfig.run(k, v);
+// Renommage du produit : mettre à jour les bases créées sous l'ancien nom
+db.prepare("UPDATE config SET value = 'MediList' WHERE key = 'site_name' AND value = 'PharmaShare'").run();
 
 export function getConfig(key, fallback = null) {
   const row = db.prepare('SELECT value FROM config WHERE key = ?').get(key);

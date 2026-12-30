@@ -1,4 +1,4 @@
--- PharmaShare — Schéma de base de données (SQLite)
+-- MediList — Schéma de base de données (SQLite)
 -- Principe : simplicité, fiabilité, intégrité, coût minimal.
 
 PRAGMA journal_mode = WAL;
@@ -182,7 +182,7 @@ CREATE TABLE IF NOT EXISTS pharmacy_verification (
 );
 
 -- ---------------------------------------------------------------------------
--- Relevés de prix (cœur de PharmaShare)
+-- Relevés de prix (cœur de MediList)
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS price_report (
   id              INTEGER PRIMARY KEY AUTOINCREMENT,

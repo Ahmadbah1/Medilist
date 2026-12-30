@@ -1,4 +1,4 @@
-// Routes PharmaShare
+// Routes MediList
 import { Routes, Route, Link } from 'react-router-dom';
 import Home from './pages/Home.jsx';
 import Search from './pages/Search.jsx';

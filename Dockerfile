@@ -1,4 +1,4 @@
-# PharmaShare — image unique : API Express + SQLite (node:sqlite) + SPA React servie en statique
+# MediList — image unique : API Express + SQLite (node:sqlite) + SPA React servie en statique
 # Aucun service externe (pas de Redis/AWS) : un seul conteneur suffit.
 FROM node:22-alpine
 

@@ -1,17 +1,20 @@
-/* PharmaShare — feuille de style (mobile-first, léger, vert pharmacie) */
+/* MediList — feuille de style (mobile-first, léger, vert pharmacie) */
 :root {
-  --green: #0e7a5f;
-  --green-dark: #0a5c47;
-  --green-light: #e6f4f0;
-  --green-soft: #f2faf8;
-  --ink: #12312a;
-  --muted: #5b6f68;
-  --line: #dce8e4;
+  /* Palette du logo MediList : vert du carré (#089369), rouge de la capsule (#e0322b), blanc */
+  --green: #089369;
+  --green-dark: #056e4f;
+  --green-light: #e2f3ec;
+  --green-soft: #eef8f4;
+  --red: #e0322b;
+  --red-bg: #fdecea;
+  --ink: #0d2f24;
+  --muted: #576f65;
+  --line: #d8e8e0;
   --bg: #ffffff;
-  --bg-alt: #f7faf9;
+  --bg-alt: #f6faf8;
   --warn: #b45309;
   --warn-bg: #fef3c7;
-  --danger: #b91c1c;
+  --danger: #c11f16;
   --danger-bg: #fee2e2;
   --ok: #047857;
   --ok-bg: #d1fae5;
@@ -63,10 +66,10 @@ small { color: var(--muted); }
 }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--green-dark); }
 .brand:hover { text-decoration: none; }
-.brand .logo {
-  width: 32px; height: 32px; border-radius: 8px; background: var(--green);
-  display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 1.1rem;
-}
+.brand-logo { width: 36px; height: 36px; border-radius: 9px; flex: none; box-shadow: 0 1px 4px rgba(5, 110, 79, 0.25); }
+.footer-logo { width: 26px; height: 26px; border-radius: 7px; vertical-align: -7px; margin-right: 6px; }
+.hero-logo { width: 128px; height: auto; border-radius: 22px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28), 0 0 0 3px rgba(255, 255, 255, 0.35); margin-bottom: 16px; }
+.auth-logo { width: 92px; height: auto; border-radius: 18px; box-shadow: 0 6px 18px rgba(5, 110, 79, 0.18); margin-bottom: 12px; }
 .brand small { display: block; font-weight: 400; color: var(--muted); font-size: .68rem; }
 .header-search { flex: 1; min-width: 0; }
 .header-search input { width: 100%; }
@@ -143,7 +146,7 @@ small { color: var(--muted); }
 .price-tag {
   display: inline-block; font-size: .7rem; padding: 2px 8px; border-radius: 999px; font-weight: 600;
 }
-.price-tag.PROMOTIONAL { background: var(--warn-bg); color: var(--warn); }
+.price-tag.PROMOTIONAL { background: var(--red-bg); color: #b3261e; }
 .price-tag.REGULAR { background: var(--green-light); color: var(--green-dark); }
 .price-tag.UNKNOWN { background: var(--bg-alt); color: var(--muted); }
 .fresh { font-size: .75rem; font-weight: 600; }

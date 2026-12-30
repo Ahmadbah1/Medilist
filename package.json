@@ -1,9 +1,9 @@
 {
-  "name": "pharmashare",
+  "name": "medilist",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "PharmaShare — Initiative citoyenne pour un avenir radieux (Cameroun)",
+  "description": "MediList — Initiative citoyenne pour un avenir radieux (Cameroun)",
   "scripts": {
     "dev": "node server/index.js",
     "start": "NODE_ENV=production node server/index.js",

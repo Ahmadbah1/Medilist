@@ -1,4 +1,4 @@
-// PharmaShare — tests bout-en-bout (auth, prix, confirmation, communauté, modération, permissions)
+// MediList — tests bout-en-bout (auth, prix, confirmation, communauté, modération, permissions)
 // Démarre un serveur isolé sur une base SQLite temporaire, exécute les assertions, puis l'arrête.
 // Usage : npm test   (ou : node tests/e2e.js)   — variables : E2E_PORT (défaut 3199)
 
@@ -9,7 +9,7 @@ import { join } from 'node:path';
 
 const PORT = Number(process.env.E2E_PORT || 3199);
 const BASE = `http://127.0.0.1:${PORT}/api`;
-const tmp = mkdtempSync(join(tmpdir(), 'pharmashare-test-'));
+const tmp = mkdtempSync(join(tmpdir(), 'medilist-test-'));
 const dbPath = join(tmp, 'test.db');
 
 let passed = 0;
@@ -38,9 +38,9 @@ class Client {
     }
   }
   async raw(method, path, { body, form } = {}) {
-    if (method !== 'GET' && !this.cookies.get('ps_csrf')) await this.raw('GET', '/meta');
+    if (method !== 'GET' && !this.cookies.get('ml_csrf')) await this.raw('GET', '/meta');
     const headers = {};
-    const csrf = this.cookies.get('ps_csrf');
+    const csrf = this.cookies.get('ml_csrf');
     if (csrf && method !== 'GET') headers['x-csrf-token'] = csrf;
     const cookie = this.cookieHeader();
     if (cookie) headers.cookie = cookie;
@@ -87,7 +87,7 @@ async function waitHealth(proc) {
 
 const proc = spawn(process.execPath, ['server/index.js'], {
   cwd: join(process.cwd()),
-  env: { ...process.env, PORT: String(PORT), PHARMASHARE_DB: dbPath, NODE_ENV: 'test' },
+  env: { ...process.env, PORT: String(PORT), MEDILIST_DB: dbPath, NODE_ENV: 'test' },
   stdio: ['ignore', 'pipe', 'pipe']
 });
 let serverLog = '';
@@ -104,7 +104,7 @@ try {
   console.log('\n[Auth]');
   let r = await visitor.get('/meta');
   check('GET /api/meta -> demoMode', r.status === 200 && r.json.demoMode === true, JSON.stringify(r.json));
-  check('cookie CSRF émis sur lecture sûre', visitor.cookies.has('ps_csrf'));
+  check('cookie CSRF émis sur lecture sûre', visitor.cookies.has('ml_csrf'));
 
   const suffix = String(Date.now()).slice(-6);
   const testUserClient = new Client();
@@ -126,7 +126,7 @@ try {
   const { client: superadmin } = await loginAs('superadmin');
   check('connexions démo (member, pharmacienne, modérateur, admin, super-admin)', !!memberUser);
 
-  r = await visitor.post('/auth/forgot-password', { email: 'member@pharmashare-demo.cm' });
+  r = await visitor.post('/auth/forgot-password', { email: 'member@medilist-demo.cm' });
   check('mot de passe oublié -> jeton démo renvoyé (mode démo)', r.status === 200 && !!r.json.devToken);
   if (r.json.devToken) {
     const resetClient = new Client();

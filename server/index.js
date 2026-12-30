@@ -1,4 +1,4 @@
-// PharmaShare — point d'entrée du serveur
+// MediList — point d'entrée du serveur
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import { existsSync, readFileSync } from 'node:fs';
@@ -30,15 +30,15 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const CLIENT_DIST = join(__dirname, '..', 'client', 'dist');
 const PORT = process.env.PORT || 3000;
 if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
-  console.warn("[pharmashare] ATTENTION : JWT_SECRET non defini en production — definissez un secret fort et stable dans l’environnement.");
+  console.warn("[medilist] ATTENTION : JWT_SECRET non defini en production — definissez un secret fort et stable dans l’environnement.");
 }
 
 // Données de démonstration au premier démarrage
 try {
   const seeded = seed();
-  if (seeded) console.log('[pharmashare] Données de démonstration initialisées (identifiées comme fictives).');
+  if (seeded) console.log('[medilist] Données de démonstration initialisées (identifiées comme fictives).');
 } catch (e) {
-  console.error('[pharmashare] Échec de l\'initialisation des données :', e);
+  console.error('[medilist] Échec de l\'initialisation des données :', e);
 }
 
 const app = express();
@@ -73,7 +73,7 @@ app.use((req, res, next) => {
   next();
 });
 
-app.get('/api/health', (req, res) => res.json({ ok: true, app: 'PharmaShare', time: new Date().toISOString() }));
+app.get('/api/health', (req, res) => res.json({ ok: true, app: 'MediList', time: new Date().toISOString() }));
 
 // Métadonnées publiques (identité, mode démonstration)
 app.get('/api/meta', (req, res) => {
@@ -116,9 +116,9 @@ if (existsSync(CLIENT_DIST)) {
 } else {
   app.get('*', (req, res) => {
     res.status(200).send(
-      '<!doctype html><meta charset="utf-8"><title>PharmaShare</title>' +
+      '<!doctype html><meta charset="utf-8"><title>MediList</title>' +
         '<body style="font-family:system-ui;padding:2rem">' +
-        '<h1>PharmaShare 🇨🇲</h1><p>API prête. Le frontend n\'est pas encore construit (<code>npm run build</code>).</p>' +
+        '<h1>MediList 🇨🇲</h1><p>API prête. Le frontend n\'est pas encore construit (<code>npm run build</code>).</p>' +
         '<p><a href="/api/health">/api/health</a></p></body>'
     );
   });
@@ -134,10 +134,10 @@ app.use((err, req, res, next) => {
   if (err && err.type === 'entity.parse.failed') {
     return res.status(400).json({ error: 'Corps de requête JSON invalide.' });
   }
-  console.error('[pharmashare] Erreur :', err);
+  console.error('[medilist] Erreur :', err);
   res.status(500).json({ error: 'Erreur interne du serveur.' });
 });
 
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`[pharmashare] Serveur démarré sur http://0.0.0.0:${PORT}`);
+  console.log(`[medilist] Serveur démarré sur http://0.0.0.0:${PORT}`);
 });

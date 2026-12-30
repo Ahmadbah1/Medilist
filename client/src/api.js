@@ -1,4 +1,4 @@
-// Client API — appelle le backend PharmaShare (cookie httpOnly + CSRF)
+// Client API — appelle le backend MediList (cookie httpOnly + CSRF)
 const BASE = '/api';
 
 export function getCookie(name) {
@@ -7,14 +7,14 @@ export function getCookie(name) {
 }
 
 async function primeCsrf() {
-  if (getCookie('ps_csrf')) return;
+  if (getCookie('ml_csrf')) return;
   try { await fetch(BASE + '/meta', { credentials: 'same-origin' }); } catch { /* le serveur émet le cookie */ }
 }
 
 async function request(path, { method = 'GET', body, formData } = {}) {
   const headers = {};
   if (method !== 'GET') await primeCsrf();
-  const csrf = getCookie('ps_csrf');
+  const csrf = getCookie('ml_csrf');
   if (csrf) headers['x-csrf-token'] = csrf;
   let payload;
   if (formData) {

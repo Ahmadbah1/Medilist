@@ -1,7 +1,7 @@
 services:
-  pharmashare:
+  medilist:
     build: .
-    container_name: pharmashare
+    container_name: medilist
     restart: unless-stopped
     ports:
       - "3000:3000"
@@ -13,9 +13,9 @@ services:
       JWT_SECRET: ${JWT_SECRET:-changez-ce-secret-en-production}
     volumes:
       # La base SQLite et les preuves doivent survivre aux redéploiements.
-      - pharmashare_data:/app/data
-      - pharmashare_uploads:/app/server/data/uploads
+      - medilist_data:/app/data
+      - medilist_uploads:/app/server/data/uploads
 
 volumes:
-  pharmashare_data:
-  pharmashare_uploads:
+  medilist_data:
+  medilist_uploads:

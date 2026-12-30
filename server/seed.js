@@ -116,15 +116,15 @@ export function seed() {
     // --- Utilisateurs de démonstration (mot de passe identique, documenté) ---
     const demoPassword = 'demo12345';
     const users = [
-      ['superadmin', 'superadmin@pharmashare-demo.cm', 'SUPER_ADMIN'],
-      ['admin', 'admin@pharmashare-demo.cm', 'ADMIN'],
-      ['moderator', 'moderator@pharmashare-demo.cm', 'MODERATOR'],
-      ['pharmacienne', 'pharmacienne@pharmashare-demo.cm', 'PHARMACY'],
-      ['drkamga', 'drkamga@pharmashare-demo.cm', 'HEALTH_PROFESSIONAL'],
-      ['trustedcontributor', 'trusted@pharmashare-demo.cm', 'TRUSTED_CONTRIBUTOR'],
-      ['member', 'member@pharmashare-demo.cm', 'MEMBER'],
-      ['member2', 'member2@pharmashare-demo.cm', 'MEMBER'],
-      ['member3', 'member3@pharmashare-demo.cm', 'MEMBER']
+      ['superadmin', 'superadmin@medilist-demo.cm', 'SUPER_ADMIN'],
+      ['admin', 'admin@medilist-demo.cm', 'ADMIN'],
+      ['moderator', 'moderator@medilist-demo.cm', 'MODERATOR'],
+      ['pharmacienne', 'pharmacienne@medilist-demo.cm', 'PHARMACY'],
+      ['drkamga', 'drkamga@medilist-demo.cm', 'HEALTH_PROFESSIONAL'],
+      ['trustedcontributor', 'trusted@medilist-demo.cm', 'TRUSTED_CONTRIBUTOR'],
+      ['member', 'member@medilist-demo.cm', 'MEMBER'],
+      ['member2', 'member2@medilist-demo.cm', 'MEMBER'],
+      ['member3', 'member3@medilist-demo.cm', 'MEMBER']
     ];
     const insUser = db.prepare(
       `INSERT INTO users (username, email, passwordHash, role, status, reputationScore, emailVerified, bio, isDemo, createdAt, updatedAt)
