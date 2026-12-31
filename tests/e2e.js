@@ -167,6 +167,24 @@ try {
   r = await visitor.get('/pharmacies?lat=999&lng=11.510');
   check('GPS : coordonnées invalides ignorées (200, distanceKm null)', r.status === 200 && (r.json.pharmacies || []).every((p) => p.distanceKm == null));
 
+  // --- CSRF : rotation du jeton et récupération (cas serverless / premier chargement) ---
+  {
+    const wrongCreds = JSON.stringify({ identifier: 'member@medilist-demo.cm', password: 'mauvais-mdp' });
+    const r1 = await fetch(`${BASE}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: wrongCreds });
+    const j1 = await r1.json().catch(() => ({}));
+    const setCookie = typeof r1.headers.getSetCookie === 'function' ? r1.headers.getSetCookie().join(';') : (r1.headers.get('set-cookie') || '');
+    const m = setCookie.match(/ml_csrf=([^;]+)/);
+    check('CSRF : POST sans jeton -> 403 + jeton frais émis dans la réponse', r1.status === 403 && String(j1.error || '').includes('CSRF') && !!m, `${r1.status} ${JSON.stringify(j1)}`);
+    check('CSRF : réponses API en Cache-Control no-store', (r1.headers.get('cache-control') || '').includes('no-store'));
+    if (m) {
+      const val = m[1];
+      const r2 = await fetch(`${BASE}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json', cookie: `ml_csrf=${val}`, 'x-csrf-token': val }, body: wrongCreds });
+      check('CSRF : réessai avec le jeton frais franchit la protection (401 identifiants)', r2.status === 401, String(r2.status));
+      const r3 = await fetch(`${BASE}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json', cookie: `ml_csrf=${val}`, 'x-csrf-token': 'jeton-divergent' }, body: wrongCreds });
+      check('CSRF : cookie != en-tête -> 403', r3.status === 403, String(r3.status));
+    }
+  }
+
   console.log('\n[Publication de prix + preuve]');
   const formBad = new FormData();
   formBad.append('medicineId', '1'); formBad.append('pharmacyId', '2'); formBad.append('price', '0');

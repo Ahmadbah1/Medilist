@@ -88,12 +88,15 @@ export function requireRole(...roles) {
   };
 }
 
+function csrfCookieValue(csrf) {
+  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+  return `${CSRF_COOKIE}=${csrf}; Path=/; SameSite=Lax; Max-Age=${7 * 24 * 3600}${secure}`;
+}
+
 function ensureCsrfCookie(req, res) {
   const cookies = req.cookies || {};
   if (!cookies[CSRF_COOKIE]) {
-    const csrf = newCsrf();
-    const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
-    res.append('Set-Cookie', `${CSRF_COOKIE}=${csrf}; Path=/; SameSite=Lax; Max-Age=${7 * 24 * 3600}${secure}`);
+    res.append('Set-Cookie', csrfCookieValue(newCsrf()));
   }
 }
 
@@ -101,6 +104,9 @@ function ensureCsrfCookie(req, res) {
 // Sur les lectures sûres, un jeton CSRF est émis (cookie non httpOnly, double-submit)
 // pour que le premier POST d'un visiteur (inscription, connexion) soit possible.
 export function csrfProtection(req, res, next) {
+  // Réponses API jamais mises en cache : un cache intermédiaire (CDN/navigateur) ne doit
+  // jamais avaler ni resservir un Set-Cookie CSRF (sinon le jeton du client diverge).
+  res.setHeader('Cache-Control', 'no-store');
   if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') {
     ensureCsrfCookie(req, res);
     return next();
@@ -111,6 +117,9 @@ export function csrfProtection(req, res, next) {
   const cookieToken = cookies[CSRF_COOKIE];
   const headerToken = req.headers['x-csrf-token'];
   if (!cookieToken || !headerToken || cookieToken !== headerToken) {
+    // Rotation : on émet un jeton frais dans la réponse 403 pour que le client
+    // puisse relire le cookie, renvoyer l'en-tête correspondant et réussir au réessai.
+    res.append('Set-Cookie', csrfCookieValue(newCsrf()));
     return res.status(403).json({ error: 'Jeton CSRF invalide' });
   }
   next();
