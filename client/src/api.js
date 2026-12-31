@@ -6,34 +6,50 @@ export function getCookie(name) {
   return m ? decodeURIComponent(m[1]) : '';
 }
 
-async function primeCsrf() {
-  if (getCookie('ml_csrf')) return;
-  try { await fetch(BASE + '/meta', { credentials: 'same-origin' }); } catch { /* le serveur émet le cookie */ }
+async function primeCsrf(force = false) {
+  if (!force && getCookie('ml_csrf')) return;
+  // Deux tentatives : tolère un premier échec (ex. fonction serverless en démarrage à froid)
+  for (let i = 0; i < 2; i++) {
+    try { await fetch(BASE + '/meta', { credentials: 'same-origin' }); } catch { /* on réessaie */ }
+    if (getCookie('ml_csrf')) break;
+  }
+}
+
+async function parseJson(res) {
+  const text = await res.text();
+  if (!text) return null;
+  try { return JSON.parse(text); } catch { return { error: text }; }
 }
 
 async function request(path, { method = 'GET', body, formData } = {}) {
-  const headers = {};
+  const doFetch = () => {
+    const headers = {};
+    const csrf = getCookie('ml_csrf');
+    if (csrf) headers['x-csrf-token'] = csrf;
+    let payload;
+    if (formData) {
+      payload = formData;
+    } else if (body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      payload = JSON.stringify(body);
+    }
+    return fetch(BASE + path, { method, headers, body: payload, credentials: 'same-origin' });
+  };
+
   if (method !== 'GET') await primeCsrf();
-  const csrf = getCookie('ml_csrf');
-  if (csrf) headers['x-csrf-token'] = csrf;
-  let payload;
-  if (formData) {
-    payload = formData;
-  } else if (body !== undefined) {
-    headers['Content-Type'] = 'application/json';
-    payload = JSON.stringify(body);
+  let res = await doFetch();
+  let data = await parseJson(res);
+
+  // Récupération CSRF : si le serveur rejette le jeton (cookie absent, périmé ou divergent —
+  // ex. premier chargement sur un hébergement serverless), on ré-amorce un jeton frais
+  // et on réessaie la requête une seule fois, de façon transparente pour l'utilisateur.
+  if (!res.ok && res.status === 403 && method !== 'GET' && String(data?.error || '').includes('CSRF')) {
+    document.cookie = 'ml_csrf=; Path=/; Max-Age=0';
+    await primeCsrf(true);
+    res = await doFetch();
+    data = await parseJson(res);
   }
-  const res = await fetch(BASE + path, {
-    method,
-    headers,
-    body: payload,
-    credentials: 'same-origin'
-  });
-  let data = null;
-  const text = await res.text();
-  if (text) {
-    try { data = JSON.parse(text); } catch { data = { error: text }; }
-  }
+
   if (!res.ok) {
     const err = new Error((data && data.error) || `Erreur ${res.status}`);
     err.status = res.status;
