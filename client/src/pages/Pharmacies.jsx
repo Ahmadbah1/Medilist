@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, formatNumber } from '../api.js';
+import { useToast } from '../AuthContext.jsx';
 import { Loading, EmptyState, Pagination, VerifiedBadge, DemoBadge } from '../components/ui.jsx';
 import { GeoFields } from '../components/fields.jsx';
 
@@ -17,6 +18,44 @@ export default function Pharmacies() {
   const [cities, setCities] = useState([]);
   const [regions, setRegions] = useState([]);
   const [neighborhoodsMap, setNeighborhoodsMap] = useState({});
+  const { showToast } = useToast();
+  // Mode « Autour de moi » : position utilisée uniquement pour trier/filtrer, jamais enregistrée
+  const [coords, setCoords] = useState(null);
+  const [radiusKm, setRadiusKm] = useState(0); // 0 = tous les rayons
+  const [locating, setLocating] = useState(false);
+
+  function locate() {
+    if (!navigator.geolocation) { showToast('Géolocalisation non disponible sur cet appareil.'); return; }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocating(false);
+        setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setPage(1);
+        showToast('Pharmacies triées par distance depuis votre position.', 'success');
+      },
+      () => { setLocating(false); showToast('Position refusée : activez la géolocalisation ou utilisez les filtres ville/quartier.'); },
+      { timeout: 10000, maximumAge: 300000 }
+    );
+  }
+
+  function clearGeo() {
+    setCoords(null);
+    setRadiusKm(0);
+    setPage(1);
+  }
+
+  const formatKm = (v) => `${Number(v).toFixed(1).replace('.', ',')} km`;
+
+  // Lien itinéraire Google Maps (gratuit, sans clé API) ; origine = position si autorisée
+  const directionsUrl = (p) => {
+    const dest =
+      p.latitude != null && p.longitude != null
+        ? `${p.latitude},${p.longitude}`
+        : encodeURIComponent([p.address, p.name, cityName(p.cityId)].filter(Boolean).join(' '));
+    const origin = coords ? `&origin=${coords.lat},${coords.lng}` : '';
+    return `https://www.google.com/maps/dir/?api=1&destination=${dest}${origin}`;
+  };
 
   useEffect(() => {
     api.get('/geography/regions').then((d) => {
@@ -33,8 +72,13 @@ export default function Pharmacies() {
     if (cityId) params.set('cityId', String(cityId));
     if (regionId) params.set('regionId', String(regionId));
     if (verifiedOnly) params.set('verified', '1');
+    if (coords) {
+      params.set('lat', String(coords.lat));
+      params.set('lng', String(coords.lng));
+      if (radiusKm > 0) params.set('maxKm', String(radiusKm));
+    }
     api.get(`/pharmacies?${params}`).then(setData).catch(() => setData({ pharmacies: [], total: 0 })).finally(() => setLoading(false));
-  }, [q, page, cityId, regionId, verifiedOnly]);
+  }, [q, page, cityId, regionId, verifiedOnly, coords, radiusKm]);
 
   // Noms de quartiers pour affichage structuré
   useEffect(() => {
@@ -65,7 +109,29 @@ export default function Pharmacies() {
         <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
           <input type="checkbox" style={{ width: 'auto' }} checked={verifiedOnly} onChange={(e) => { setVerifiedOnly(e.target.checked); setPage(1); }} /> Pharmacies vérifiées uniquement
         </label>
-        <p className="help">Géolocalisation facultative : sans position autorisée, nous affichons « Ville · Quartier ».</p>
+        <div className="meta mt" style={{ alignItems: 'center' }}>
+          {!coords ? (
+            <button type="button" className="btn primary small" onClick={locate} disabled={locating}>
+              {locating ? 'Localisation en cours…' : '📍 Autour de moi (GPS)'}
+            </button>
+          ) : (
+            <>
+              <span className="badge">📍 Position activée — tri par distance</span>
+              <label style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+                Rayon :
+                <select value={radiusKm} onChange={(e) => { setRadiusKm(Number(e.target.value)); setPage(1); }} style={{ width: 'auto' }}>
+                  <option value={0}>Tous</option>
+                  <option value={2}>2 km</option>
+                  <option value={5}>5 km</option>
+                  <option value={10}>10 km</option>
+                  <option value={25}>25 km</option>
+                </select>
+              </label>
+              <button type="button" className="btn ghost small" onClick={clearGeo}>✕ Désactiver</button>
+            </>
+          )}
+        </div>
+        <p className="help">La géolocalisation est facultative et ponctuelle : votre position sert uniquement à trier les pharmacies par distance, elle n'est jamais enregistrée. Sans position autorisée, nous affichons « Ville · Quartier ».</p>
       </div>
 
       {loading ? <Loading /> : (
@@ -77,9 +143,23 @@ export default function Pharmacies() {
                 <strong>🏪 {p.name}</strong> {p.isDemo === 1 && <DemoBadge />} <VerifiedBadge status={p.verificationStatus} />
                 <div className="meta mt">
                   <span className="m">📍 {hoodName(p) ? `${hoodName(p)} · ` : ''}{cityName(p.cityId)}{regionName(p.regionId) ? ` · ${regionName(p.regionId)}` : ''}</span>
+                  {p.distanceKm != null && <span className="m">🧭 À environ {formatKm(p.distanceKm)}</span>}
                   {p.address && <span className="m">{p.address}</span>}
                   {p.openingHours && <span className="m">🕐 {p.openingHours}</span>}
                   <span className="m">{formatNumber(p.stats?.n || 0)} relevés</span>
+                </div>
+                <div className="mt">
+                  <span
+                    className="btn outline small"
+                    role="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      window.open(directionsUrl(p), '_blank', 'noopener,noreferrer');
+                    }}
+                  >
+                    🧭 Itinéraire
+                  </span>
                 </div>
               </Link>
             ))

@@ -1,6 +1,6 @@
 // Pharmacies : annuaire, fiche, gestion, vérification, revendication
 import { Router } from 'express';
-import { db, now, slugify, normalizeText, logAudit } from '../db.js';
+import { db, now, slugify, normalizeText, logAudit, haversineKm } from '../db.js';
 import { authRequired, requireRole } from '../middleware/auth.js';
 import { asyncHandler, paginate, badRequest, notFound, forbidden, clean, intOrNull } from './helpers.js';
 import { pharmacyDetail, priceReportRows } from '../queries.js';
@@ -22,29 +22,66 @@ router.get(
     if (req.query.cityId) { where.push('cityId = ?'); params.push(intOrNull(req.query.cityId)); }
     if (req.query.regionId) { where.push('regionId = ?'); params.push(intOrNull(req.query.regionId)); }
     if (req.query.verified === '1') where.push("verificationStatus = 'VERIFIED'");
-    const sql = `SELECT * FROM pharmacy ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
-      ORDER BY CASE verificationStatus WHEN 'VERIFIED' THEN 0 ELSE 1 END, name LIMIT ? OFFSET ?`;
-    params.push(limit, offset);
-    const rows = db.prepare(sql).all(...params).map((p) => ({
-      id: p.id,
-      name: p.name,
-      slug: p.slug,
-      address: p.address,
-      regionId: p.regionId,
-      cityId: p.cityId,
-      neighborhoodId: p.neighborhoodId,
-      verificationStatus: p.verificationStatus,
-      latitude: p.latitude,
-      longitude: p.longitude,
-      openingHours: p.openingHours,
-      isDemo: p.isDemo,
-      stats: db
-        .prepare(`SELECT COUNT(*) n, COALESCE(MIN(price),0) min FROM price_report WHERE pharmacyId=? AND status='ACTIVE'`)
-        .get(p.id)
-    }));
-    const total = db
-      .prepare(`SELECT COUNT(*) n FROM pharmacy ${where.length ? 'WHERE ' + where.join(' AND ') : ''}`)
-      .get(...params.slice(0, params.length - 2)).n;
+
+    // Géolocalisation facultative (?lat=&lng=&maxKm=) : distanceKm calculée, tri par distance
+    // croissante et rayon maximal optionnel. Les coordonnées de l'utilisateur ne sont jamais
+    // enregistrées : elles servent uniquement à ce calcul, le temps de la requête.
+    const userLat = numOrNull(req.query.lat);
+    const userLng = numOrNull(req.query.lng);
+    const hasCoords =
+      userLat != null && userLng != null && Math.abs(userLat) <= 90 && Math.abs(userLng) <= 180;
+    const maxKmRaw = numOrNull(req.query.maxKm);
+    const maxKm = maxKmRaw != null && maxKmRaw > 0 ? maxKmRaw : null;
+
+    const toRow = (p) => {
+      const raw = hasCoords ? haversineKm(userLat, userLng, p.latitude, p.longitude) : null;
+      return {
+        id: p.id,
+        name: p.name,
+        slug: p.slug,
+        address: p.address,
+        regionId: p.regionId,
+        cityId: p.cityId,
+        neighborhoodId: p.neighborhoodId,
+        verificationStatus: p.verificationStatus,
+        latitude: p.latitude,
+        longitude: p.longitude,
+        openingHours: p.openingHours,
+        isDemo: p.isDemo,
+        distanceKm: raw == null ? null : Math.round(raw * 10) / 10,
+        stats: db
+          .prepare(`SELECT COUNT(*) n, COALESCE(MIN(price),0) min FROM price_report WHERE pharmacyId=? AND status='ACTIVE'`)
+          .get(p.id)
+      };
+    };
+
+    let rows;
+    let total;
+    if (hasCoords) {
+      let all = db
+        .prepare(`SELECT * FROM pharmacy ${where.length ? 'WHERE ' + where.join(' AND ') : ''}`)
+        .all(...params)
+        .map(toRow);
+      if (maxKm != null) {
+        // Avec un rayon, seules les pharmacies géolocalisées dans le périmètre sont retenues
+        all = all.filter((p) => p.distanceKm != null && p.distanceKm <= maxKm);
+      }
+      // Tri par distance croissante ; les pharmacies sans coordonnées passent en fin de liste
+      all.sort(
+        (a, b) =>
+          (a.distanceKm == null ? Infinity : a.distanceKm) - (b.distanceKm == null ? Infinity : b.distanceKm) ||
+          a.name.localeCompare(b.name)
+      );
+      total = all.length;
+      rows = all.slice(offset, offset + limit);
+    } else {
+      const sql = `SELECT * FROM pharmacy ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+        ORDER BY CASE verificationStatus WHEN 'VERIFIED' THEN 0 ELSE 1 END, name LIMIT ? OFFSET ?`;
+      rows = db.prepare(sql).all(...params, limit, offset).map(toRow);
+      total = db
+        .prepare(`SELECT COUNT(*) n FROM pharmacy ${where.length ? 'WHERE ' + where.join(' AND ') : ''}`)
+        .get(...params).n;
+    }
     res.json({ pharmacies: rows, total, page, limit });
   })
 );

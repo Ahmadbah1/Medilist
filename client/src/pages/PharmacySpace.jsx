@@ -174,6 +174,19 @@ function EditPharmacy({ pharmacy, city, region, neighborhood, onSaved }) {
 
   function set(k, v) { setForm((f) => ({ ...f, [k]: v })); }
 
+  // Position exacte de la pharmacie en un clic (personnel sur place) : remplit les champs ci-dessous
+  function fillMyPosition() {
+    if (!navigator.geolocation) { showToast('Géolocalisation non disponible sur cet appareil.'); return; }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        set('latitude', pos.coords.latitude.toFixed(6));
+        set('longitude', pos.coords.longitude.toFixed(6));
+        showToast('Position récupérée — cliquez sur « Enregistrer la fiche » pour la conserver.', 'success');
+      },
+      () => showToast('Position refusée : saisissez les coordonnées manuellement.')
+    );
+  }
+
   async function submit(e) {
     e.preventDefault(); setError('');
     try {
@@ -194,9 +207,10 @@ function EditPharmacy({ pharmacy, city, region, neighborhood, onSaved }) {
         <Field label="E-mail"><input value={form.email} onChange={(e) => set('email', e.target.value)} /></Field>
       </div>
       <div className="field-row">
-        <Field label="Latitude (facultatif)" help="Permet le calcul de distance si l'utilisateur l'autorise."><input value={form.latitude} onChange={(e) => set('latitude', e.target.value)} inputMode="decimal" /></Field>
+        <Field label="Latitude (facultatif)" help="Permet aux citoyens de trouver la pharmacie « autour d'eux » (GPS)."><input value={form.latitude} onChange={(e) => set('latitude', e.target.value)} inputMode="decimal" /></Field>
         <Field label="Longitude (facultatif)"><input value={form.longitude} onChange={(e) => set('longitude', e.target.value)} inputMode="decimal" /></Field>
       </div>
+      <button type="button" className="btn outline small" onClick={fillMyPosition}>📍 Utiliser ma position actuelle</button>
       <Field label="Horaires d'ouverture"><input value={form.openingHours} onChange={(e) => set('openingHours', e.target.value)} /></Field>
       <Field label="Description"><textarea value={form.description} onChange={(e) => set('description', e.target.value)} /></Field>
       {error && <div className="error-text">{error}</div>}
@@ -264,12 +278,26 @@ function CreatePharmacy({ onCreated }) {
   const [neighborhoodId, setNeighborhoodId] = useState(null);
   const [phone, setPhone] = useState('');
   const [openingHours, setOpeningHours] = useState('');
+  const [latitude, setLatitude] = useState('');
+  const [longitude, setLongitude] = useState('');
   const [error, setError] = useState('');
+
+  function fillMyPosition() {
+    if (!navigator.geolocation) { showToast('Géolocalisation non disponible sur cet appareil.'); return; }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLatitude(pos.coords.latitude.toFixed(6));
+        setLongitude(pos.coords.longitude.toFixed(6));
+        showToast('Position récupérée dans le formulaire.', 'success');
+      },
+      () => showToast('Position refusée : saisissez les coordonnées manuellement.')
+    );
+  }
 
   async function submit(e) {
     e.preventDefault(); setError('');
     try {
-      const r = await api.post('/pharmacies', { name: name.trim(), address: address.trim() || null, cityId, neighborhoodId, phone: phone.trim() || null, openingHours: openingHours.trim() || null });
+      const r = await api.post('/pharmacies', { name: name.trim(), address: address.trim() || null, cityId, neighborhoodId, phone: phone.trim() || null, openingHours: openingHours.trim() || null, latitude: latitude === '' ? null : Number(latitude), longitude: longitude === '' ? null : Number(longitude) });
       showToast('Fiche créée en attente de vérification. Aucun classement préférentiel ne peut être acheté.', 'success');
       onCreated?.(r.id);
     } catch (err) { setError(err.message); }
@@ -286,6 +314,11 @@ function CreatePharmacy({ onCreated }) {
         <Field label="Téléphone"><input value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
         <Field label="Horaires"><input value={openingHours} onChange={(e) => setOpeningHours(e.target.value)} /></Field>
       </div>
+      <div className="field-row">
+        <Field label="Latitude (facultatif)" help="Pour apparaître dans « Autour de moi » (GPS)."><input value={latitude} onChange={(e) => setLatitude(e.target.value)} inputMode="decimal" /></Field>
+        <Field label="Longitude (facultatif)"><input value={longitude} onChange={(e) => setLongitude(e.target.value)} inputMode="decimal" /></Field>
+      </div>
+      <button type="button" className="btn outline small" onClick={fillMyPosition}>📍 Utiliser ma position actuelle</button>
       {error && <div className="error-text">{error}</div>}
       <button className="btn primary mt">Créer la fiche</button>
       <span className="help" style={{ marginLeft: 8 }}>Prix indicatifs seulement — aucun prix n'est créé ici.</span>

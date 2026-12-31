@@ -155,6 +155,18 @@ try {
   r = await visitor.get('/stats');
   check('statistiques publiques (régions=10, pharmacies>0)', r.json.stats?.regions === 10 && r.json.stats?.pharmacies > 0);
 
+  // --- GPS : pharmacies « autour de moi » (coords de Bastos, Yaoundé) ---
+  r = await visitor.get('/pharmacies?lat=3.880&lng=11.510&limit=60');
+  const near = r.json.pharmacies || [];
+  check('GPS : distanceKm numérique présent', r.status === 200 && near.length > 0 && near.every((p) => p.distanceKm == null || typeof p.distanceKm === 'number'), near.map((p) => p.distanceKm).join(','));
+  check('GPS : tri par distance croissante', near.every((p, i) => i === 0 || (near[i - 1].distanceKm ?? Infinity) <= (p.distanceKm ?? Infinity)));
+  check('GPS : la pharmacie de Bastos est la plus proche', near[0]?.name?.includes('Bastos') && near[0].distanceKm === 0, `${near[0]?.name} (${near[0]?.distanceKm})`);
+  r = await visitor.get('/pharmacies?lat=3.880&lng=11.510&maxKm=5&limit=60');
+  const inRadius = r.json.pharmacies || [];
+  check('GPS : rayon 5 km = pharmacies proches uniquement (Douala exclue)', inRadius.length > 0 && inRadius.every((p) => p.distanceKm != null && p.distanceKm <= 5) && !inRadius.some((p) => p.name.includes('Bonanjo') || p.name.includes('Akwa')), inRadius.map((p) => p.name).join(','));
+  r = await visitor.get('/pharmacies?lat=999&lng=11.510');
+  check('GPS : coordonnées invalides ignorées (200, distanceKm null)', r.status === 200 && (r.json.pharmacies || []).every((p) => p.distanceKm == null));
+
   console.log('\n[Publication de prix + preuve]');
   const formBad = new FormData();
   formBad.append('medicineId', '1'); formBad.append('pharmacyId', '2'); formBad.append('price', '0');
