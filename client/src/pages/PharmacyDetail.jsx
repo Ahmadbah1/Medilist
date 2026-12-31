@@ -37,6 +37,12 @@ export default function PharmacyDetail() {
   const p = data.pharmacy;
   const isMine = myPharmacy && Number(myPharmacy.pharmacyId) === Number(id);
   const prices = data.prices || [];
+  // Lien itinéraire Google Maps (gratuit, sans clé API) ; origine = position si autorisée
+  const dest =
+    p.latitude != null && p.longitude != null
+      ? `${p.latitude},${p.longitude}`
+      : encodeURIComponent([p.address, p.name, data.city?.name].filter(Boolean).join(' '));
+  const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${dest}${coords ? `&origin=${coords.lat},${coords.lng}` : ''}`;
   // Regroupement des prix par médicament pour un aperçu
   const byMed = new Map();
   for (const r of prices) {
@@ -72,6 +78,7 @@ export default function PharmacyDetail() {
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
           <button className="btn outline small" onClick={locate}>📍 Distance depuis ma position (facultatif)</button>
+          <a className="btn outline small" href={directionsUrl} target="_blank" rel="noreferrer">🧭 Itinéraire</a>
           <Link className="btn primary small" to={`/publier?pharmacyId=${id}`}>+ Partager un prix ici</Link>
           {isMine && <Link className="btn ghost small" to="/espace-pharmacie">Gérer ma fiche</Link>}
           <button className="btn ghost small" onClick={() => setShowReport(true)}>⚠ Signaler</button>
