@@ -87,6 +87,25 @@ export default function PharmacyDetail() {
       </div>
 
       <section className="section">
+        <h2>🗺️ Localisation</h2>
+        {p.latitude != null && p.longitude != null ? (
+          <>
+            <PharmacyMap
+              pharmacies={[{ ...p, distanceKm: data.distance ?? undefined, _ville: data.city?.name || '', _quartier: data.neighborhood?.name || '', _region: data.region?.name || '', stats: data.stats }]}
+              userCoords={coords}
+              height="340px"
+              onOpenPharmacy={(pid) => navigate(`/pharmacies/${pid}`)}
+            />
+            <p className="help mt">Position de la pharmacie sur la carte. Utilisez le bouton « Itinéraire » ci-dessus pour vous y rendre — avec les coordonnées GPS, le trajet part de votre position si vous l'avez autorisée.</p>
+          </>
+        ) : (
+          <EmptyState title="Position GPS non renseignée">
+            Cette pharmacie n'a pas encore de coordonnées connues : elle n'apparaît donc pas sur la carte. Le bouton « Itinéraire » ci-dessus utilise son adresse.
+          </EmptyState>
+        )}
+      </section>
+
+      <section className="section">
         <h2>Prix associés à cette pharmacie</h2>
         <p className="help">Classement par défaut : prix croissant pour chaque médicament. Le Trust Score ne modifie pas cet ordre.</p>
         {prices.length === 0 ? (

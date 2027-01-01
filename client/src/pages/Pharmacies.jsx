@@ -1,6 +1,6 @@
 // Annuaire des pharmacies (filtrable par ville / recherche / vérifiées)
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api, formatNumber } from '../api.js';
 import { useToast } from '../AuthContext.jsx';
 import { Loading, EmptyState, Pagination, VerifiedBadge, DemoBadge } from '../components/ui.jsx';
@@ -23,6 +23,8 @@ export default function Pharmacies() {
   const [coords, setCoords] = useState(null);
   const [radiusKm, setRadiusKm] = useState(0); // 0 = tous les rayons
   const [locating, setLocating] = useState(false);
+  const [view, setView] = useState('liste'); // 'liste' | 'carte'
+  const navigate = useNavigate();
 
   function locate() {
     if (!navigator.geolocation) { showToast('Géolocalisation non disponible sur cet appareil.'); return; }
@@ -101,6 +103,10 @@ export default function Pharmacies() {
         <div className="breadcrumb"><Link to="/">Accueil</Link> › Pharmacies</div>
         <h1>Pharmacies au Cameroun 🇨🇲</h1>
         <p className="muted">Annuaire communautaire : Région → Ville → Quartier → Pharmacie. La vérification d'une pharmacie est indépendante du Trust Score de ses prix. Aucun classement payant.</p>
+        <div className="view-toggle mt">
+          <button type="button" className={`btn small ${view === 'liste' ? 'primary' : 'outline'}`} onClick={() => setView('liste')}>📋 Liste</button>
+          <button type="button" className={`btn small ${view === 'carte' ? 'primary' : 'outline'}`} onClick={() => setView('carte')}>🗺️ Carte</button>
+        </div>
       </div>
 
       <div className="card mb">
@@ -134,7 +140,23 @@ export default function Pharmacies() {
         <p className="help">La géolocalisation est facultative et ponctuelle : votre position sert uniquement à trier les pharmacies par distance, elle n'est jamais enregistrée. Sans position autorisée, nous affichons « Ville · Quartier ».</p>
       </div>
 
-      {loading ? <Loading /> : (
+      {loading ? <Loading /> : view === 'carte' ? (
+        <>
+          <p className="muted">
+            {formatNumber(localisees.length)} pharmacie(s) localisée(s) sur la carte
+            {sansPosition > 0 && <> — {formatNumber(sansPosition)} sans position GPS (non affichée{sansPosition > 1 ? 's' : ''})</>}
+            {coords ? ' · triées par distance depuis votre position' : ''}
+          </p>
+          {localisees.length === 0 ? (
+            <EmptyState title="Aucune pharmacie localisée sur la carte">
+              Élargissez les filtres, ou passez en mode « Autour de moi » avec le GPS. Les pharmacies sans coordonnées connues n'apparaissent pas sur la carte.
+            </EmptyState>
+          ) : (
+            <PharmacyMap pharmacies={enriched} userCoords={coords} height="72vh" onOpenPharmacy={(id) => navigate(`/pharmacies/${id}`)} />
+          )}
+          <p className="help mt">💊 verte = pharmacie vérifiée, grise = vérification en cours. Cliquez un marqueur pour ouvrir la fiche, voir le prix minimum relevé et lancer l'itinéraire.</p>
+        </>
+      ) : (
         <>
           <p className="muted">{formatNumber(data?.total || 0)} pharmacie(s)</p>
           {(data?.pharmacies || []).length === 0 ? <EmptyState title="Aucune pharmacie trouvée">Élargissez les filtres ou proposez une nouvelle pharmacie depuis « Partager un prix ».</EmptyState> : (
