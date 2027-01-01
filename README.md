@@ -163,7 +163,15 @@ hôte avec volume persistant.
    le lien de réinitialisation reste écrit dans les logs du serveur (développement uniquement) et n'est exposé
    à l'API (`devToken`) qu'en mode démonstration sans SMTP. Authentifier le domaine (SPF/DKIM) sinon les
    e-mails partiront en spam.
-4. Images de preuve : validation stricte MIME/taille côté serveur ; compression/retrait EXIF non intégrés
+4. **Connexion Google (optionnelle)** : définir `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` — créer un
+   identifiant OAuth « Application Web » dans la console Google Cloud et y déclarer comme URI de
+   redirection `https://<domaine-public>/api/auth/google/callback` (plus
+   `http://localhost:3000/api/auth/google/callback` en développement). Le bouton « Continuer avec Google »
+   n'apparaît sur les pages connexion/inscription que si ces variables sont définies ; le premier passage
+   crée le compte (rôle MEMBER), les suivants retrouvent le même compte — un compte existant avec le même
+   e-mail vérifié est lié automatiquement, et un mot de passe classique peut être défini ensuite via
+   « Mot de passe oublié ».
+5. Images de preuve : validation stricte MIME/taille côté serveur ; compression/retrait EXIF non intégrés
    au MVP (pas de dépendance native) — à ajouter si le volume le justifie.
 5. PWA : manifeste fourni (`client/public/manifest.webmanifest`) ; un service worker reste optionnel.
 

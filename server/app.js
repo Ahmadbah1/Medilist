@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { getConfig } from './db.js';
 import { seed } from './seed.js';
 import { csrfProtection, optionalAuth } from './middleware/auth.js';
+import { googleConfigured } from './google.js';
 
 import authRoutes from './routes/auth.js';
 import medicinesRoutes from './routes/medicines.js';
@@ -80,7 +81,8 @@ app.get('/api/meta', (req, res) => {
     country: getConfig('country'),
     currency: getConfig('currency'),
     language: getConfig('language'),
-    demoMode: getConfig('demo_mode') === '1' || getConfig('demo_mode') === 1
+    demoMode: getConfig('demo_mode') === '1' || getConfig('demo_mode') === 1,
+    googleAuth: googleConfigured()
   });
 });
 

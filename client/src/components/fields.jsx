@@ -120,3 +120,32 @@ export function medicineTitle(m) {
   if (m.packageQuantity) parts.push(`boîte de ${m.packageQuantity} ${m.packageUnit || ''}`.trim());
   return parts.join(' — ');
 }
+
+// Champ mot de passe avec bouton afficher/masquer (👁️) — utilisé partout où un mot de passe est saisi
+export function PasswordInput({ value, onChange, autoComplete, required, minLength, id, name, placeholder }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="password-wrap">
+      <input
+        id={id}
+        name={name}
+        type={show ? 'text' : 'password'}
+        value={value}
+        onChange={onChange}
+        autoComplete={autoComplete}
+        required={required}
+        minLength={minLength}
+        placeholder={placeholder}
+      />
+      <button
+        type="button"
+        className="password-toggle"
+        onClick={() => setShow((s) => !s)}
+        aria-label={show ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+        title={show ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+      >
+        {show ? '🙈' : '👁️'}
+      </button>
+    </div>
+  );
+}

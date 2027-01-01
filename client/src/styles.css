@@ -291,3 +291,10 @@ textarea { min-height: 120px; resize: vertical; }
 .pharm-popup-actions a { font-weight: 700; color: var(--green-dark); text-decoration: none; }
 .pharm-popup-actions a:hover { text-decoration: underline; }
 .view-toggle { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+
+/* --- Champs mot de passe (afficher/masquer) + bouton Google --- */
+.password-wrap { position: relative; }
+.password-wrap input { padding-right: 48px; }
+.password-toggle { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; font-size: 1.1rem; line-height: 1; padding: 6px 8px; border-radius: 8px; }
+.password-toggle:hover { background: rgba(8,147,105,.12); }
+.google-btn { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 10px; text-decoration: none; }

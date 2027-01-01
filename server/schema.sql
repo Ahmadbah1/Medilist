@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS users (
   email          TEXT NOT NULL UNIQUE,
   phone          TEXT,
   passwordHash   TEXT NOT NULL,
+  googleSub      TEXT UNIQUE,
   avatarUrl      TEXT,
   bio            TEXT,
   role           TEXT NOT NULL DEFAULT 'MEMBER'
