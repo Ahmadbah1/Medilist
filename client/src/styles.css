@@ -276,3 +276,18 @@ textarea { min-height: 120px; resize: vertical; }
 .page-head { padding: 20px 0 8px; }
 .breadcrumb { font-size: .8rem; color: var(--muted); margin-bottom: 6px; }
 .breadcrumb a { color: var(--green-dark); }
+
+/* --- Carte des pharmacies (Leaflet) --- */
+.map-wrap { position: relative; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+.map-wrap .leaflet-container { font-family: inherit; background: #e8f0e9; }
+.map-mypos-btn { position: absolute; top: 10px; right: 10px; z-index: 1000; background: #fff; }
+.pharm-pin-wrap, .user-dot-wrap { background: none; border: none; }
+.pharm-pin { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.35); background: var(--green); }
+.pharm-pin-pending { background: #64748b; }
+.user-dot { width: 18px; height: 18px; border-radius: 50%; background: #2563eb; border: 3px solid #fff; box-shadow: 0 0 0 3px rgba(37,99,235,.35), 0 2px 6px rgba(0,0,0,.35); }
+.pharm-popup { min-width: 190px; font-size: .9rem; line-height: 1.45; }
+.pharm-popup .badge { margin-left: 4px; }
+.pharm-popup-actions { display: flex; gap: 14px; margin-top: 8px; }
+.pharm-popup-actions a { font-weight: 700; color: var(--green-dark); text-decoration: none; }
+.pharm-popup-actions a:hover { text-decoration: underline; }
+.view-toggle { display: inline-flex; gap: 8px; flex-wrap: wrap; }
