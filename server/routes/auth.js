@@ -14,6 +14,14 @@ import { rateLimit } from '../middleware/rateLimit.js';
 import { asyncHandler, badRequest, clean, isValidEmail, isValidPassword, isValidPhone } from './helpers.js';
 import { recalculateReputation } from '../trust.js';
 import { sendPasswordResetEmail, resetUrlFor, isMailConfigured } from '../mail.js';
+import {
+  googleConfigured,
+  buildGoogleAuthUrl,
+  newGoogleState,
+  exchangeGoogleCode,
+  findOrCreateGoogleUser,
+  GOOGLE_STATE_COOKIE
+} from '../google.js';
 
 const router = Router();
 const RL = () => getConfig('rateLimit');
@@ -178,6 +186,62 @@ router.post(
   asyncHandler((req, res) => {
     db.prepare('UPDATE users SET emailVerified = 1, updatedAt = ? WHERE id = ?').run(now(), req.user.id);
     res.json({ ok: true, emailVerified: true });
+  })
+);
+
+// --- Connexion Google (OAuth 2.0) -------------------------------------------
+// GET /api/auth/google : redirige vers l'écran de connexion Google (si configuré).
+// GET /api/auth/google/callback : retour de Google -> session MediList créée ou
+// retrouvée par sujet Google / e-mail vérifié, puis redirection vers l'accueil.
+router.get(
+  '/google',
+  asyncHandler((req, res) => {
+    if (!googleConfigured()) return res.redirect('/connexion?error=google_not_configured');
+    const state = newGoogleState();
+    const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+    res.append('Set-Cookie', `${GOOGLE_STATE_COOKIE}=${state}; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=600${secure}`);
+    res.redirect(buildGoogleAuthUrl(req, state));
+  })
+);
+
+router.get(
+  '/google/callback',
+  asyncHandler(async (req, res) => {
+    const fail = () => res.redirect('/connexion?error=google');
+    if (!googleConfigured()) return res.redirect('/connexion?error=google_not_configured');
+    const clearState = `${GOOGLE_STATE_COOKIE}=; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=0`;
+    const stateCookie = req.cookies?.[GOOGLE_STATE_COOKIE];
+    const { code, state } = req.query;
+    if (!code || !state || !stateCookie || String(state) !== stateCookie) {
+      res.append('Set-Cookie', clearState);
+      return fail();
+    }
+    let profile;
+    try {
+      profile = await exchangeGoogleCode(req, String(code));
+    } catch (e) {
+      console.error('[google] Échange du code impossible :', e.message);
+      res.append('Set-Cookie', clearState);
+      return fail();
+    }
+    let result;
+    try {
+      result = findOrCreateGoogleUser(profile, req);
+    } catch (e) {
+      console.error('[google] Compte impossible à créer/retrouver :', e.message);
+      res.append('Set-Cookie', clearState);
+      return fail();
+    }
+    const { user } = result;
+    if (user.status === 'BANNED' || user.status === 'SUSPENDED' || user.status === 'DELETED') {
+      res.append('Set-Cookie', clearState);
+      return fail();
+    }
+    touchLastLogin(user.id);
+    setAuthCookies(res, user);
+    res.append('Set-Cookie', clearState);
+    logAudit(user.id, 'USER_LOGIN_GOOGLE', 'USER', user.id, { created: result.created, linked: result.linked }, req);
+    res.redirect('/');
   })
 );
 

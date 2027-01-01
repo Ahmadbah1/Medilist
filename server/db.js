@@ -24,6 +24,13 @@ db.exec('PRAGMA foreign_keys = ON;');
 const schema = readFileSync(join(__dirname, 'schema.sql'), 'utf8');
 db.exec(schema);
 
+// Migration douce (bases existantes) : liaison de compte Google (OAuth)
+const userColumns = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+if (!userColumns.includes('googleSub')) {
+  db.exec('ALTER TABLE users ADD COLUMN googleSub TEXT');
+}
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_googleSub ON users(googleSub) WHERE googleSub IS NOT NULL');
+
 // ---------------------------------------------------------------------------
 // Configuration par défaut (seuils configurables)
 // ---------------------------------------------------------------------------

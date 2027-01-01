@@ -1,14 +1,41 @@
 // Connexion, inscription, récupération et réinitialisation du mot de passe
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth, useToast } from '../AuthContext.jsx';
 import { Field, DemoBadge } from '../components/ui.jsx';
+import { PasswordInput } from '../components/fields.jsx';
+
+// Bouton « Continuer avec Google » — affiché uniquement si le serveur a
+// GOOGLE_CLIENT_ID/SECRET configurés (voir /api/meta -> googleAuth).
+function GoogleButton({ label }) {
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    api.get('/meta').then((m) => setEnabled(Boolean(m.googleAuth))).catch(() => {});
+  }, []);
+  if (!enabled) return null;
+  return (
+    <>
+      <div className="divider" />
+      <a className="btn outline block google-btn" href="/api/auth/google">
+        <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+          <path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z" />
+          <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+          <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+          <path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z" />
+        </svg>
+        <span>{label}</span>
+      </a>
+    </>
+  );
+}
 
 export function Login() {
   const { login } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const oauthError = searchParams.get('error');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -32,10 +59,18 @@ export function Login() {
           <input value={identifier} onChange={(e) => setIdentifier(e.target.value)} autoComplete="username" required />
         </Field>
         <Field label="Mot de passe" required>
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+          <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
         </Field>
+        {oauthError && (
+          <div className="error-text" role="alert">
+            {oauthError === 'google_not_configured'
+              ? 'La connexion Google n’est pas encore activée sur ce site.'
+              : 'La connexion Google a échoué. Réessayez ou connectez-vous avec votre mot de passe.'}
+          </div>
+        )}
         {error && <div className="error-text" role="alert">{error}</div>}
         <button className="btn primary block mt" disabled={busy}>{busy ? 'Connexion…' : 'Se connecter'}</button>
+        <GoogleButton label="Continuer avec Google" />
         <p className="help center mt">
           <Link to="/mot-de-passe-oublie">Mot de passe oublié ?</Link><br />
           Pas encore de compte ? <Link to="/inscription">Créer un compte gratuit</Link>
@@ -85,10 +120,10 @@ export function Register() {
         </Field>
         <div className="field-row">
           <Field label="Mot de passe" required help="8 caractères minimum.">
-            <input type="password" value={form.password} onChange={(e) => set('password', e.target.value)} autoComplete="new-password" required minLength={8} />
+            <PasswordInput value={form.password} onChange={(e) => set('password', e.target.value)} autoComplete="new-password" required minLength={8} />
           </Field>
           <Field label="Confirmer" required>
-            <input type="password" value={form.confirm} onChange={(e) => set('confirm', e.target.value)} autoComplete="new-password" required minLength={8} />
+            <PasswordInput value={form.confirm} onChange={(e) => set('confirm', e.target.value)} autoComplete="new-password" required minLength={8} />
           </Field>
         </div>
         <Field label="Bio (facultatif)">
@@ -96,6 +131,7 @@ export function Register() {
         </Field>
         {error && <div className="error-text" role="alert">{error}</div>}
         <button className="btn primary block mt" disabled={busy}>{busy ? 'Création…' : 'Créer mon compte'}</button>
+        <GoogleButton label="Créer mon compte avec Google" />
         <p className="help center mt">Déjà membre ? <Link to="/connexion">Se connecter</Link></p>
       </form>
     </div>
@@ -170,10 +206,10 @@ export function ResetPassword() {
           <textarea value={token} onChange={(e) => setToken(e.target.value)} style={{ minHeight: 60 }} />
         </Field>
         <Field label="Nouveau mot de passe" required help="8 caractères minimum.">
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required minLength={8} />
+          <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required minLength={8} />
         </Field>
         <Field label="Confirmer" required>
-          <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" required minLength={8} />
+          <PasswordInput value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" required minLength={8} />
         </Field>
         {error && <div className="error-text">{error}</div>}
         <button className="btn primary block mt" disabled={busy}>{busy ? '…' : 'Mettre à jour'}</button>

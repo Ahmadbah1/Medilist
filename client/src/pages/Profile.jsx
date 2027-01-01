@@ -5,6 +5,7 @@ import { api, formatNumber, timeAgo, formatPrice } from '../api.js';
 import { useAuth, useToast } from '../AuthContext.jsx';
 import { useAsync } from '../hooks.js';
 import { Loading, EmptyState, Avatar, RoleBadge, Field, TrustBadge, DemoBadge } from '../components/ui.jsx';
+import { PasswordInput } from '../components/fields.jsx';
 import PriceCard from '../components/PriceCard.jsx';
 import ReportModal from '../components/ReportModal.jsx';
 
@@ -220,9 +221,9 @@ function Security({ user }) {
       </div>
       <form className="card" onSubmit={change}>
         <h3>Changer le mot de passe</h3>
-        <Field label="Mot de passe actuel" required><input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} required /></Field>
-        <Field label="Nouveau mot de passe" required><input type="password" value={next} onChange={(e) => setNext(e.target.value)} required minLength={8} /></Field>
-        <Field label="Confirmer" required><input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required minLength={8} /></Field>
+        <Field label="Mot de passe actuel" required><PasswordInput value={current} onChange={(e) => setCurrent(e.target.value)} required /></Field>
+        <Field label="Nouveau mot de passe" required><PasswordInput value={next} onChange={(e) => setNext(e.target.value)} required minLength={8} /></Field>
+        <Field label="Confirmer" required><PasswordInput value={confirm} onChange={(e) => setConfirm(e.target.value)} required minLength={8} /></Field>
         {error && <div className="error-text">{error}</div>}
         <button className="btn primary mt">Mettre à jour</button>
       </form>
@@ -253,7 +254,7 @@ function DeleteAccount() {
     <form className="card" onSubmit={submit} style={{ maxWidth: 560, borderColor: 'var(--danger-bg)' }}>
       <h3 style={{ color: 'var(--danger)' }}>Supprimer mon compte</h3>
       <p className="muted">Le compte sera désactivé et vos données personnelles supprimées. Vos contributions resteront dans l'historique communautaire, attribuées à « Utilisateur supprimé ». Les données nécessaires à la sécurité et à la prévention de fraude peuvent être conservées conformément aux règles applicables.</p>
-      <Field label="Mot de passe" required><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></Field>
+      <Field label="Mot de passe" required><PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} required /></Field>
       <Field label="Tapez DELETE pour confirmer" required><input value={confirm} onChange={(e) => setConfirm(e.target.value)} required /></Field>
       {error && <div className="error-text">{error}</div>}
       <button className="btn danger mt">Supprimer définitivement mon compte</button>

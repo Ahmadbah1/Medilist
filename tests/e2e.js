@@ -3,6 +3,7 @@
 // Usage : npm test   (ou : node tests/e2e.js)   — variables : E2E_PORT (défaut 3199)
 
 import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,6 +12,24 @@ const PORT = Number(process.env.E2E_PORT || 3199);
 const BASE = `http://127.0.0.1:${PORT}/api`;
 const tmp = mkdtempSync(join(tmpdir(), 'medilist-test-'));
 const dbPath = join(tmp, 'test.db');
+// Stub local des endpoints Google OAuth (token + userinfo) pour les tests :
+// aucun appel réseau externe, le serveur de test est configuré pour l'utiliser.
+const GOOGLE_STUB_PORT = PORT + 77;
+const googleStub = createServer((req, res) => {
+  res.setHeader('content-type', 'application/json');
+  if (req.method === 'POST' && req.url === '/token') {
+    res.end(JSON.stringify({ access_token: 'jeton-test-google', token_type: 'Bearer', expires_in: 3600 }));
+    return;
+  }
+  if (req.method === 'GET' && req.url === '/userinfo') {
+    res.end(JSON.stringify({ sub: 'google-sub-test-1', email: 'oauth.personne@gmail.com', name: 'OAuth Personne', email_verified: true }));
+    return;
+  }
+  res.statusCode = 404;
+  res.end('{}');
+});
+await new Promise((r) => googleStub.listen(GOOGLE_STUB_PORT, '127.0.0.1', r));
+
 
 let passed = 0;
 let failed = 0;
@@ -87,7 +106,7 @@ async function waitHealth(proc, port = PORT) {
 
 const proc = spawn(process.execPath, ['server/index.js'], {
   cwd: join(process.cwd()),
-  env: { ...process.env, PORT: String(PORT), MEDILIST_DB: dbPath, NODE_ENV: 'test', SMTP_HOST: '', SMTP_USER: '', SMTP_PASS: '' },
+  env: { ...process.env, PORT: String(PORT), MEDILIST_DB: dbPath, NODE_ENV: 'test', SMTP_HOST: '', SMTP_USER: '', SMTP_PASS: '', GOOGLE_CLIENT_ID: 'test-client-id', GOOGLE_CLIENT_SECRET: 'test-client-secret', GOOGLE_TOKEN_URL: `http://127.0.0.1:${GOOGLE_STUB_PORT}/token`, GOOGLE_USERINFO_URL: `http://127.0.0.1:${GOOGLE_STUB_PORT}/userinfo`, APP_URL: '' },
   stdio: ['ignore', 'pipe', 'pipe']
 });
 let serverLog = '';
@@ -183,6 +202,41 @@ try {
       const r3 = await fetch(`${BASE}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json', cookie: `ml_csrf=${val}`, 'x-csrf-token': 'jeton-divergent' }, body: wrongCreds });
       check('CSRF : cookie != en-tête -> 403', r3.status === 403, String(r3.status));
     }
+  }
+  // --- Google OAuth (stub local des endpoints Google, aucun appel externe) ---
+  {
+    const start = await fetch(`${BASE}/auth/google`, { redirect: 'manual' });
+    const loc = start.headers.get('location') || '';
+    const sc = typeof start.headers.getSetCookie === 'function' ? start.headers.getSetCookie().join(';') : (start.headers.get('set-cookie') || '');
+    const stateM = sc.match(/ml_oauth_state=([^;]+)/);
+    let stateParam = null;
+    try { stateParam = new URL(loc).searchParams.get('state'); } catch { /* location invalide */ }
+    check('Google : /auth/google -> redirection Google avec state + cookie', start.status === 302 && loc.includes('accounts.google.com') && !!stateParam && !!stateM, `${start.status} ${loc.slice(0, 90)}`);
+    if (stateM && stateParam) {
+      const cb = await fetch(`${BASE}/auth/google/callback?code=code-test&state=${stateParam}`, { redirect: 'manual', headers: { cookie: `ml_oauth_state=${stateM[1]}` } });
+      const cbLoc = cb.headers.get('location') || '';
+      const cbSc = typeof cb.headers.getSetCookie === 'function' ? cb.headers.getSetCookie().join(';') : (cb.headers.get('set-cookie') || '');
+      check('Google : callback -> accueil + cookie de session émis', cb.status === 302 && cbLoc === '/' && /ml_token=/.test(cbSc), `${cb.status} ${cbLoc}`);
+      const tokenM = cbSc.match(/ml_token=([^;]+)/);
+      let firstUser = null;
+      if (tokenM) {
+        const me = await fetch(`${BASE}/auth/me`, { headers: { cookie: `ml_token=${tokenM[1]}` } });
+        const meJ = await me.json();
+        firstUser = meJ.user || null;
+        check('Google : compte créé et connecté (MEMBER, e-mail Google)', me.status === 200 && firstUser?.email === 'oauth.personne@gmail.com' && firstUser?.role === 'MEMBER', JSON.stringify(firstUser || {}).slice(0, 160));
+      }
+      // Second passage complet : même compte, aucun doublon
+      const start2 = await fetch(`${BASE}/auth/google`, { redirect: 'manual' });
+      const sc2 = start2.headers.getSetCookie().join(';');
+      const st2 = sc2.match(/ml_oauth_state=([^;]+)/)?.[1];
+      const sp2 = new URL(start2.headers.get('location')).searchParams.get('state');
+      const cb2 = await fetch(`${BASE}/auth/google/callback?code=code-test&state=${sp2}`, { redirect: 'manual', headers: { cookie: `ml_oauth_state=${st2}` } });
+      const tk2 = cb2.headers.getSetCookie().join(';').match(/ml_token=([^;]+)/)?.[1];
+      const me2 = tk2 ? await (await fetch(`${BASE}/auth/me`, { headers: { cookie: `ml_token=${tk2}` } })).json() : {};
+      check('Google : 2e connexion = même compte (aucun doublon)', cb2.status === 302 && firstUser && me2.user?.id === firstUser.id, `id1=${firstUser?.id} id2=${me2.user?.id}`);
+    }
+    const bad = await fetch(`${BASE}/auth/google/callback?code=x&state=wrong`, { redirect: 'manual', headers: { cookie: 'ml_oauth_state=autre-valeur' } });
+    check('Google : state invalide -> retour /connexion avec erreur', bad.status === 302 && (bad.headers.get('location') || '').includes('/connexion?error=google'), bad.headers.get('location') || '');
   }
 
   console.log('\n[Publication de prix + preuve]');
@@ -337,6 +391,7 @@ try {
   console.error('Erreur pendant les tests :', e);
   console.error('--- log serveur (fin) ---\n' + serverLog.slice(-2000));
 } finally {
+  googleStub.close();
   proc.kill('SIGTERM');
   await new Promise((r) => setTimeout(r, 400));
   try { rmSync(tmp, { recursive: true, force: true }); } catch { /* ignore */ }
