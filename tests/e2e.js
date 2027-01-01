@@ -128,7 +128,7 @@ try {
   const suffix = String(Date.now()).slice(-6);
   const testUserClient = new Client();
   r = await testUserClient.post('/auth/register', {
-    username: `testeur${suffix}`, email: `testeur${suffix}@example.com`, phone: '+237612345678', password: 'testpass123'
+    username: `testeur${suffix}`, email: `testeur${suffix}@example.com`, phone: '+237612345678', password: 'testpass123', consent: true
   });
   check('inscription -> 201 MEMBER', r.status === 201 && r.json.user?.role === 'MEMBER', JSON.stringify(r.json));
   const testUserId = r.json.user?.id;
@@ -237,6 +237,35 @@ try {
     }
     const bad = await fetch(`${BASE}/auth/google/callback?code=x&state=wrong`, { redirect: 'manual', headers: { cookie: 'ml_oauth_state=autre-valeur' } });
     check('Google : state invalide -> retour /connexion avec erreur', bad.status === 302 && (bad.headers.get('location') || '').includes('/connexion?error=google'), bad.headers.get('location') || '');
+  }
+  // --- Inscription « pro » : pseudo libre, consentement, vérification e-mail ---
+  {
+    let rr = await fetch(`${BASE}/auth/check-username?username=pseudo-libre-xyz`);
+    let jj = await rr.json();
+    check('Pseudo : nom libre détecté', rr.status === 200 && jj.available === true);
+    rr = await fetch(`${BASE}/auth/check-username?username=member`);
+    jj = await rr.json();
+    check('Pseudo : nom pris détecté', jj.available === false);
+    rr = await fetch(`${BASE}/auth/check-username?username=ab`);
+    jj = await rr.json();
+    check('Pseudo : trop court signalé', jj.available === false && jj.reason === 'too-short');
+    const fresh = new Client();
+    rr = await fresh.post('/auth/register', { username: 'pro.testeur', email: 'pro.testeur@exemple.cm', password: 'motdepasse42', consent: false });
+    check('Inscription : consentement requis (400)', rr.status === 400, JSON.stringify(rr.json));
+    rr = await fresh.post('/auth/register', { username: 'pro.testeur', email: 'pro.testeur@exemple.cm', password: 'motdepasse42', consent: true });
+    check('Inscription : 201 + e-mail non vérifié + jeton démo émis', rr.status === 201 && rr.json.user?.emailVerified === 0 && !!rr.json.devToken, JSON.stringify(rr.json).slice(0, 200));
+    rr = await fresh.post('/auth/resend-verification', {});
+    check('Renvoi vérification : 200 + nouveau jeton démo', rr.status === 200 && !!rr.json.devToken);
+    const vToken2 = rr.json.devToken;
+    const verifyClient = new Client();
+    rr = await verifyClient.post('/auth/verify-email', { token: 'jeton-invalide' });
+    check('Vérification : jeton invalide -> 400', rr.status === 400);
+    rr = await verifyClient.post('/auth/verify-email', { token: vToken2 });
+    check('Vérification : bon jeton -> 200', rr.status === 200 && rr.json.ok === true);
+    rr = await fresh.get('/auth/me');
+    check('Vérification : profil marque l’e-mail vérifié', rr.json.user?.emailVerified === 1, String(rr.json.user?.emailVerified));
+    rr = await fresh.post('/auth/resend-verification', {});
+    check('Renvoi vérification : déjà vérifié -> déjà confirmé', rr.status === 200 && rr.json.alreadyVerified === true);
   }
 
   console.log('\n[Publication de prix + preuve]');

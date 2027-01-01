@@ -30,6 +30,9 @@ if (!userColumns.includes('googleSub')) {
   db.exec('ALTER TABLE users ADD COLUMN googleSub TEXT');
 }
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_googleSub ON users(googleSub) WHERE googleSub IS NOT NULL');
+if (!userColumns.includes('consentAt')) {
+  db.exec('ALTER TABLE users ADD COLUMN consentAt TEXT');
+}
 
 // ---------------------------------------------------------------------------
 // Configuration par défaut (seuils configurables)

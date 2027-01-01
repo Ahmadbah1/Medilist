@@ -87,3 +87,49 @@ export async function sendPasswordResetEmail(email, resetUrl) {
     return { sent: false, stub: false, error: err.message };
   }
 }
+
+// URL publique du lien de vérification d'e-mail (page /verifier-email du frontend).
+export function verifyUrlFor(req, token) {
+  const base = (process.env.APP_URL || '').replace(/\/+$/, '');
+  const urlBase = base || `${req.protocol}://${req.get('host')}`;
+  return `${urlBase}/verifier-email?token=${token}`;
+}
+
+// Envoie le lien de confirmation d'adresse e-mail (inscription / renvoi).
+// Ne lève jamais d'exception : un échec est journalisé côté serveur.
+export async function sendVerificationEmail(email, verifyUrl) {
+  if (!isMailConfigured()) {
+    console.log(`[mail:stub] VERIFY_EMAIL pour ${email} -> ${verifyUrl}`);
+    return { sent: false, stub: true };
+  }
+  const subject = 'Confirmez votre adresse e-mail MediList';
+  const text = [
+    'Bonjour,',
+    '',
+    'Bienvenue sur MediList ! Confirmez votre adresse e-mail en cliquant sur le lien suivant (valide 24 heures) :',
+    verifyUrl,
+    '',
+    "Si vous n'avez pas créé de compte MediList, ignorez cet e-mail.",
+    '',
+    '— MediList 🇨🇲 (Initiative citoyenne pour un avenir radieux)'
+  ].join('\n');
+  const url = escapeHtml(verifyUrl);
+  const html = [
+    '<div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;max-width:520px;margin:0 auto;color:#0d2f24">',
+    '<h2 style="color:#056e4f">Confirmez votre e-mail</h2>',
+    '<p>Bienvenue sur MediList ! Cliquez sur le bouton ci-dessous pour confirmer votre adresse e-mail.</p>',
+    '<p style="text-align:center;margin:24px 0"><a href="' + url + '" style="background:#089369;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:600;display:inline-block">✅ Vérifier mon e-mail</a></p>',
+    '<p style="color:#576f65;font-size:14px">Ce lien est valide 24 heures. S’il ne fonctionne pas, copiez-le dans votre navigateur :<br>' + url + '</p>',
+    "<p style=\"color:#576f65;font-size:14px\">Si vous n'avez pas créé de compte MediList, ignorez cet e-mail.</p>",
+    '<p style="color:#576f65;font-size:14px">— MediList 🇨🇲</p>',
+    '</div>'
+  ].join('\n');
+  try {
+    await getTransporter().sendMail({ from: fromAddress(), to: email, subject, text, html });
+    console.log(`[mail] E-mail de vérification envoyé à ${email}`);
+    return { sent: true, stub: false };
+  } catch (err) {
+    console.error('[mail] Échec envoi e-mail de vérification :', err.message);
+    return { sent: false, stub: false, error: err.message };
+  }
+}

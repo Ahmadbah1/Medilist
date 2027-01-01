@@ -9,12 +9,13 @@ import PublishPrice from './pages/PublishPrice.jsx';
 import PriceDetail from './pages/PriceDetail.jsx';
 import Community from './pages/Community.jsx';
 import PostDetail from './pages/PostDetail.jsx';
-import { Login, Register, ForgotPassword, ResetPassword } from './pages/Auth.jsx';
+import { Login, Register, ForgotPassword, ResetPassword, VerifyEmail } from './pages/Auth.jsx';
 import Profile, { PublicProfile } from './pages/Profile.jsx';
 import Notifications from './pages/Notifications.jsx';
 import PharmacySpace from './pages/PharmacySpace.jsx';
 import Moderation from './pages/Moderation.jsx';
 import Admin from './pages/Admin.jsx';
+import Conditions from './pages/Conditions.jsx';
 import { EmptyState } from './components/ui.jsx';
 
 function NotFound() {
@@ -45,6 +46,8 @@ export default function App() {
       <Route path="/inscription" element={<Register />} />
       <Route path="/mot-de-passe-oublie" element={<ForgotPassword />} />
       <Route path="/reinitialiser" element={<ResetPassword />} />
+      <Route path="/verifier-email" element={<VerifyEmail />} />
+      <Route path="/conditions" element={<Conditions />} />
       <Route path="/profil" element={<Profile />} />
       <Route path="/utilisateurs/:id" element={<PublicProfile />} />
       <Route path="/notifications" element={<Notifications />} />

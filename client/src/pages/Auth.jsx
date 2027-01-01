@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth, useToast } from '../AuthContext.jsx';
 import { Field, DemoBadge } from '../components/ui.jsx';
-import { PasswordInput } from '../components/fields.jsx';
+import { PasswordInput, PasswordStrength } from '../components/fields.jsx';
 
 // Bouton « Continuer avec Google » — affiché uniquement si le serveur a
 // GOOGLE_CLIENT_ID/SECRET configurés (voir /api/meta -> googleAuth).
@@ -87,6 +87,22 @@ export function Register() {
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [form, setForm] = useState({ username: '', email: '', phone: '', password: '', confirm: '', bio: '' });
+  const [consent, setConsent] = useState(false);
+  const [usernameState, setUsernameState] = useState('idle'); // idle | checking | available | taken | short
+  const [done, setDone] = useState(null); // { email, devToken } après inscription réussie (mode démo sans SMTP)
+
+  // Disponibilité du nom d'utilisateur en direct (debounce 400 ms)
+  useEffect(() => {
+    const u = form.username.trim();
+    if (u.length < 3) { setUsernameState(u ? 'short' : 'idle'); return; }
+    setUsernameState('checking');
+    const t = setTimeout(() => {
+      api.get(`/auth/check-username?username=${encodeURIComponent(u)}`)
+        .then((d) => setUsernameState(d.available ? 'available' : 'taken'))
+        .catch(() => setUsernameState('idle'));
+    }, 400);
+    return () => clearTimeout(t);
+  }, [form.username]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -96,10 +112,14 @@ export function Register() {
     e.preventDefault(); setError('');
     if (form.password !== form.confirm) return setError('Les mots de passe ne correspondent pas.');
     if (form.password.length < 8) return setError('Le mot de passe doit contenir au moins 8 caractères.');
+    if (!consent) return setError('Veuillez accepter les conditions d’utilisation pour continuer.');
+    if (usernameState === 'taken') return setError('Ce nom d’utilisateur est déjà pris.');
     setBusy(true);
     try {
-      await register({ username: form.username.trim(), email: form.email.trim(), phone: form.phone.trim() || undefined, password: form.password, bio: form.bio.trim() || undefined });
+      const r = await register({ username: form.username.trim(), email: form.email.trim(), phone: form.phone.trim() || undefined, password: form.password, bio: form.bio.trim() || undefined, consent: true });
       showToast('Compte créé. Bienvenue dans la communauté !', 'success');
+      if (r?.devToken) { setDone({ email: form.email.trim(), devToken: r.devToken }); return; }
+      showToast('📧 Un e-mail de confirmation vient d’être envoyé — cliquez le lien pour vérifier votre adresse.', 'info');
       navigate('/profil');
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
@@ -108,8 +128,21 @@ export function Register() {
   return (
     <div className="container" style={{ maxWidth: 520 }}>
       <div className="page-head center"><img className="auth-logo" src="/logo-full.png" alt="Logo MediList" width="92" height="89" /><h1>Créer un compte</h1><p className="muted">Gratuit. Publiez des prix, confirmez ceux des autres, suivez des médicaments et recevez des notifications.</p></div>
+      {done ? (
+        <div className="card center">
+          <h2>Compte créé 🎉</h2>
+          <p>Un e-mail de confirmation a été envoyé à <strong>{done.email}</strong>.<br />Cliquez sur le lien reçu pour vérifier votre adresse (valide 24 heures).</p>
+          {done.devToken && (
+            <p className="help mt">
+              Démonstration sans e-mail réel :{' '}
+              <Link className="btn outline small" to={`/verifier-email?token=${done.devToken}`}>✅ Vérifier mon e-mail (démo)</Link>
+            </p>
+          )}
+          <p className="mt"><Link className="btn primary" to="/profil">Aller à mon profil</Link></p>
+        </div>
+      ) : (
       <form className="card" onSubmit={submit}>
-        <Field label="Nom d'utilisateur" required help="Au moins 3 caractères, affiché publiquement.">
+        <Field label="Nom d'utilisateur" required help={usernameState === 'available' ? '✅ Ce nom d’utilisateur est disponible' : usernameState === 'taken' ? '❌ Ce nom d’utilisateur est déjà pris' : usernameState === 'checking' ? 'Vérification de la disponibilité…' : usernameState === 'short' ? 'Au moins 3 caractères requis.' : 'Au moins 3 caractères, affiché publiquement.'}>
           <input value={form.username} onChange={(e) => set('username', e.target.value)} autoComplete="username" required minLength={3} />
         </Field>
         <Field label="E-mail" required help="Jamais affiché publiquement.">
@@ -126,14 +159,20 @@ export function Register() {
             <PasswordInput value={form.confirm} onChange={(e) => set('confirm', e.target.value)} autoComplete="new-password" required minLength={8} />
           </Field>
         </div>
+        <PasswordStrength password={form.password} />
         <Field label="Bio (facultatif)">
           <textarea value={form.bio} onChange={(e) => set('bio', e.target.value)} maxLength={500} style={{ minHeight: 70 }} />
         </Field>
         {error && <div className="error-text" role="alert">{error}</div>}
+        <label className="consent-row">
+          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required />
+          <span>J’accepte les <Link to="/conditions" target="_blank" rel="noreferrer">conditions d’utilisation</Link> de MediList.</span>
+        </label>
         <button className="btn primary block mt" disabled={busy}>{busy ? 'Création…' : 'Créer mon compte'}</button>
         <GoogleButton label="Créer mon compte avec Google" />
         <p className="help center mt">Déjà membre ? <Link to="/connexion">Se connecter</Link></p>
       </form>
+      )}
     </div>
   );
 }
@@ -208,12 +247,68 @@ export function ResetPassword() {
         <Field label="Nouveau mot de passe" required help="8 caractères minimum.">
           <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required minLength={8} />
         </Field>
+        <PasswordStrength password={password} />
         <Field label="Confirmer" required>
           <PasswordInput value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" required minLength={8} />
         </Field>
         {error && <div className="error-text">{error}</div>}
         <button className="btn primary block mt" disabled={busy}>{busy ? '…' : 'Mettre à jour'}</button>
       </form>
+    </div>
+  );
+}
+
+// Page d'arrivée du lien de vérification d'e-mail (/verifier-email?token=…)
+export function VerifyEmail() {
+  const [searchParams] = useSearchParams();
+  const { refresh } = useAuth();
+  const [state, setState] = useState('loading'); // loading | ok | error
+  const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    const token = searchParams.get('token');
+    if (!token) {
+      setState('error');
+      setMessage('Lien de vérification absent.');
+      return;
+    }
+    api.post('/auth/verify-email', { token })
+      .then(async (r) => {
+        setState('ok');
+        setMessage(r.message || 'Adresse e-mail vérifiée.');
+        await refresh().catch(() => {});
+      })
+      .catch((e) => {
+        setState('error');
+        setMessage(e.message || 'Lien invalide ou expiré.');
+      });
+  }, [searchParams, refresh]);
+
+  return (
+    <div className="container" style={{ maxWidth: 480 }}>
+      <div className="card center mt">
+        {state === 'loading' && (
+          <>
+            <h1>📧 Vérification…</h1>
+            <p className="muted">Confirmation de votre adresse e-mail en cours.</p>
+          </>
+        )}
+        {state === 'ok' && (
+          <>
+            <h1>✅ E-mail vérifié</h1>
+            <p>{message}</p>
+            <p className="mt"><Link className="btn primary" to="/profil">Aller à mon profil</Link></p>
+          </>
+        )}
+        {state === 'error' && (
+          <>
+            <h1>⚠️ Lien invalide ou expiré</h1>
+            <p className="muted">{message}</p>
+            <p className="help mt">Connectez-vous, puis demandez un renvoi depuis votre profil (section Sécurité).</p>
+            <p className="mt"><Link className="btn primary" to="/connexion">Se connecter</Link></p>
+          </>
+        )}
+      </div>
     </div>
   );
 }
