@@ -1,8 +1,23 @@
 // Notifications (éviter le spam : consolidation simple)
 import { db, now } from './db.js';
 
+// Préférences de notification (onglet « Préférences » du profil) : mapping type -> colonne
+const PREF_BY_TYPE = {
+  FOLLOWED_MEDICINE_UPDATE: 'notifyPrices',
+  PRICE_CONFIRMED: 'notifyPrices',
+  COMMENT_REPLY: 'notifyComments',
+  PRICE_REPORTED: 'notifyComments',
+  MODERATION_ACTION: 'notifyModeration'
+  // SYSTEM : toujours délivrée
+};
+
 export function createNotification(userId, type, title, message, entityType = null, entityId = null) {
   if (!userId) return;
+  const prefCol = PREF_BY_TYPE[type];
+  if (prefCol) {
+    const row = db.prepare(`SELECT ${prefCol} AS pref FROM users WHERE id = ?`).get(userId);
+    if (row && row.pref === 0) return; // désactivée par l'utilisateur dans son profil
+  }
   // Anti-spam : ne pas dupliquer une notification identique non lue dans l'heure
   const existing = db
     .prepare(

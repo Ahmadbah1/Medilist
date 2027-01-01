@@ -1,7 +1,7 @@
 // Authentification : inscription, connexion, déconnexion, réinitialisation
 import { Router } from 'express';
 import { randomUUID } from 'node:crypto';
-import { db, now, logAudit, getConfig } from '../db.js';
+import { db, now, logAudit, getConfig, avatarDisplayUrl } from '../db.js';
 import {
   hashPassword,
   verifyPassword,
@@ -199,20 +199,53 @@ router.post(
     const next = String(req.body.next || '');
     if (!verifyPassword(current, req.user.passwordHash)) return badRequest(res, 'Mot de passe actuel incorrect.');
     if (!isValidPassword(next)) return badRequest(res, 'Le nouveau mot de passe doit contenir au moins 8 caractères.');
-    db.prepare('UPDATE users SET passwordHash = ?, updatedAt = ? WHERE id = ?').run(hashPassword(next), now(), req.user.id);
+    // tokenVersion +1 : toutes les autres sessions (volées ou oubliées) sont invalidées ;
+    // la session actuelle est réémise avec la nouvelle version.
+    db.prepare('UPDATE users SET passwordHash = ?, tokenVersion = coalesce(tokenVersion, 0) + 1, updatedAt = ? WHERE id = ?')
+      .run(hashPassword(next), now(), req.user.id);
     logAudit(req.user.id, 'PASSWORD_CHANGED', 'USER', req.user.id, null, req);
-    res.json({ ok: true, message: 'Mot de passe modifié.' });
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    setAuthCookies(res, user);
+    res.json({ ok: true, message: 'Mot de passe modifié. Les autres appareils ont été déconnectés.' });
   })
 );
 
-// POST /api/auth/verify-email — confirmation d'adresse par le jeton reçu par e-mail
+// POST /api/auth/logout-all — « Déconnecter tous les appareils »
+router.post(
+  '/logout-all',
+  authRequired,
+  asyncHandler((req, res) => {
+    db.prepare('UPDATE users SET tokenVersion = coalesce(tokenVersion, 0) + 1, updatedAt = ? WHERE id = ?').run(now(), req.user.id);
+    logAudit(req.user.id, 'LOGOUT_ALL', 'USER', req.user.id, null, req);
+    clearAuthCookies(res);
+    res.json({ ok: true, message: 'Tous les appareils ont été déconnectés.' });
+  })
+);
+
+// POST /api/auth/verify-email — confirmation par jeton reçu par e-mail.
+// Gère l'inscription (VERIFY_EMAIL) et le changement d'adresse (CHANGE_EMAIL :
+// l'adresse en attente devient l'adresse du compte, uniquement après ce clic).
 router.post(
   '/verify-email',
   rateLimit('verify-email', 20),
   asyncHandler((req, res) => {
     const token = clean(req.body.token, 100);
-    const row = db.prepare(`SELECT * FROM token WHERE token = ? AND purpose = 'VERIFY_EMAIL' AND usedAt IS NULL`).get(token);
+    const row = db.prepare(`SELECT * FROM token WHERE token = ? AND purpose IN ('VERIFY_EMAIL', 'CHANGE_EMAIL') AND usedAt IS NULL`).get(token);
     if (!row || new Date(row.expiresAt) < new Date()) return badRequest(res, 'Lien de vérification invalide ou expiré.');
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(row.userId);
+    if (!user) return badRequest(res, 'Lien de vérification invalide ou expiré.');
+
+    if (row.purpose === 'CHANGE_EMAIL') {
+      if (!user.pendingEmail) return badRequest(res, 'Ce changement d’e-mail a été annulé ou déjà appliqué.');
+      const taken = db.prepare('SELECT id FROM users WHERE lower(email) = ? AND id != ?').get(user.pendingEmail, user.id);
+      if (taken) return badRequest(res, 'Cette adresse est entre-temps utilisée par un autre compte.');
+      db.prepare('UPDATE users SET email = ?, pendingEmail = NULL, emailVerified = 1, updatedAt = ? WHERE id = ?')
+        .run(user.pendingEmail, now(), user.id);
+      db.prepare('UPDATE token SET usedAt = ? WHERE id = ?').run(now(), row.id);
+      logAudit(user.id, 'EMAIL_CHANGED', 'USER', user.id, null, req);
+      return res.json({ ok: true, changed: true, message: 'Nouvelle adresse e-mail confirmée. C’est désormais l’adresse de votre compte.' });
+    }
+
     db.prepare('UPDATE users SET emailVerified = 1, updatedAt = ? WHERE id = ?').run(now(), row.userId);
     db.prepare('UPDATE token SET usedAt = ? WHERE id = ?').run(now(), row.id);
     logAudit(row.userId, 'EMAIL_VERIFIED', 'USER', row.userId, null, req);
@@ -303,10 +336,12 @@ router.get(
 );
 
 function publicSafe(u) {
+  const city = u.cityId ? db.prepare('SELECT name FROM city WHERE id = ?').get(u.cityId) : null;
   return {
     id: u.id,
     username: u.username,
-    avatarUrl: u.avatarUrl,
+    displayName: u.displayName || null,
+    avatarUrl: avatarDisplayUrl(u),
     bio: u.bio,
     role: u.role,
     status: u.status,
@@ -315,7 +350,19 @@ function publicSafe(u) {
     phoneVerified: u.phoneVerified,
     lastLoginAt: u.lastLoginAt,
     createdAt: u.createdAt,
-    isDemo: u.isDemo
+    isDemo: u.isDemo,
+    // Champs du compte connecté (session propre uniquement)
+    cityId: u.cityId || null,
+    cityName: city?.name || null,
+    birthDate: u.birthDate || null,
+    occupation: u.occupation || null,
+    websiteUrl: u.websiteUrl || null,
+    pendingEmail: u.pendingEmail || null,
+    profilePublic: u.profilePublic ?? 1,
+    notifyPrices: u.notifyPrices ?? 1,
+    notifyComments: u.notifyComments ?? 1,
+    notifyModeration: u.notifyModeration ?? 1,
+    hasGoogle: Boolean(u.googleSub)
   };
 }
 

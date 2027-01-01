@@ -34,6 +34,25 @@ if (!userColumns.includes('consentAt')) {
   db.exec('ALTER TABLE users ADD COLUMN consentAt TEXT');
 }
 
+// Migration douce : édition professionnelle du profil (photo, infos, préférences)
+const PROFILE_COLUMNS = {
+  displayName: 'TEXT',
+  cityId: 'INTEGER REFERENCES city(id) ON DELETE SET NULL',
+  birthDate: 'TEXT',
+  occupation: 'TEXT',
+  websiteUrl: 'TEXT',
+  pendingEmail: 'TEXT',
+  avatarFile: 'TEXT',
+  profilePublic: 'INTEGER NOT NULL DEFAULT 1',
+  notifyPrices: 'INTEGER NOT NULL DEFAULT 1',
+  notifyComments: 'INTEGER NOT NULL DEFAULT 1',
+  notifyModeration: 'INTEGER NOT NULL DEFAULT 1',
+  tokenVersion: 'INTEGER NOT NULL DEFAULT 0'
+};
+for (const [col, def] of Object.entries(PROFILE_COLUMNS)) {
+  if (!userColumns.includes(col)) db.exec(`ALTER TABLE users ADD COLUMN ${col} ${def}`);
+}
+
 // ---------------------------------------------------------------------------
 // Configuration par défaut (seuils configurables)
 // ---------------------------------------------------------------------------
@@ -178,12 +197,20 @@ export function formatPrice(value) {
   return n.toLocaleString('fr-FR').replace(/\u202f/g, ' ').replace(/,/g, ' ') + ' FCFA';
 }
 
+// URL d'avatar affichable : photo téléversée prioritaire, sinon URL externe (Google/manuelle)
+export function avatarDisplayUrl(u) {
+  if (!u) return null;
+  if (u.avatarFile) return `/api/avatars/${u.id}`;
+  return u.avatarUrl || null;
+}
+
 export function publicUser(u) {
   if (!u) return null;
   return {
     id: u.id,
     username: u.username,
-    avatarUrl: u.avatarUrl,
+    displayName: u.displayName || null,
+    avatarUrl: avatarDisplayUrl(u),
     bio: u.bio,
     role: u.role,
     status: u.status,
