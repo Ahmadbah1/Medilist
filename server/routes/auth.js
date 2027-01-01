@@ -13,7 +13,7 @@ import {
 import { rateLimit } from '../middleware/rateLimit.js';
 import { asyncHandler, badRequest, clean, isValidEmail, isValidPassword, isValidPhone } from './helpers.js';
 import { recalculateReputation } from '../trust.js';
-import { sendPasswordResetEmail, resetUrlFor, isMailConfigured } from '../mail.js';
+import { sendPasswordResetEmail, resetUrlFor, isMailConfigured, sendVerificationEmail, verifyUrlFor } from '../mail.js';
 import {
   googleConfigured,
   buildGoogleAuthUrl,
@@ -30,6 +30,28 @@ function makeToken() {
   return randomUUID() + randomUUID().replace(/-/g, '');
 }
 
+// Jeton de vérification d'e-mail (valide 24 h) + envoi via mail.js
+const VERIFY_TTL_MS = 24 * 3600 * 1000;
+function issueVerificationToken(userId) {
+  const token = makeToken();
+  db.prepare('INSERT INTO token (userId, token, purpose, expiresAt) VALUES (?,?,?,?)').run(
+    userId,
+    token,
+    'VERIFY_EMAIL',
+    new Date(Date.now() + VERIFY_TTL_MS).toISOString().slice(0, 19).replace('T', ' ')
+  );
+  return token;
+}
+// Envoie le lien de vérification. Retourne le jeton uniquement en mode
+// démonstration sans SMTP (même règle que le devToken de récupération).
+async function sendVerification(req, user) {
+  const token = issueVerificationToken(user.id);
+  await sendVerificationEmail(user.email, verifyUrlFor(req, token));
+  const demo = getConfig('demo_mode') === '1' || getConfig('demo_mode') === 1;
+  return demo && !isMailConfigured() ? token : null;
+}
+
+
 // Envoi du lien de réinitialisation : voir server/mail.js (SMTP configurable,
 // repli « stub » en logs si aucun SMTP n'est défini).
 
@@ -37,7 +59,7 @@ function makeToken() {
 router.post(
   '/register',
   rateLimit('register', 20),
-  asyncHandler((req, res) => {
+  asyncHandler(async (req, res) => {
     const username = clean(req.body.username, 40);
     const email = clean(req.body.email, 120).toLowerCase();
     const phone = clean(req.body.phone, 20);
@@ -48,15 +70,16 @@ router.post(
     if (!isValidEmail(email)) return badRequest(res, 'Adresse e-mail invalide.');
     if (!isValidPassword(password)) return badRequest(res, 'Le mot de passe doit contenir au moins 8 caractères.');
     if (!isValidPhone(phone)) return badRequest(res, 'Numéro de téléphone invalide.');
+    if (req.body.consent !== true) return badRequest(res, "Vous devez accepter les conditions d'utilisation pour créer un compte.");
 
     const exists = db.prepare('SELECT id FROM users WHERE username = ? OR email = ?').get(username, email);
     if (exists) return badRequest(res, "Ce nom d'utilisateur ou cet e-mail est déjà utilisé.");
 
     const cfg = RL();
     const created = db.prepare(
-      `INSERT INTO users (username, email, phone, passwordHash, bio, role, status, createdAt, updatedAt)
-       VALUES (?,?,?,?,?,'MEMBER','ACTIVE',?,?)`
-    ).run(username, email, phone || null, hashPassword(password), bio || null, now(), now());
+      `INSERT INTO users (username, email, phone, passwordHash, bio, consentAt, role, status, createdAt, updatedAt)
+       VALUES (?,?,?,?,?,?,'MEMBER','ACTIVE',?,?)`
+    ).run(username, email, phone || null, hashPassword(password), bio || null, now(), now(), now());
     const userId = Number(created.lastInsertRowid);
     db.prepare('INSERT INTO user_reputation (userId) VALUES (?)').run(userId);
     recalculateReputation(userId);
@@ -64,7 +87,10 @@ router.post(
 
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
     setAuthCookies(res, user);
-    res.status(201).json({ user: publicSafe(user) });
+    const devToken = await sendVerification(req, user);
+    const payload = { user: publicSafe(user) };
+    if (devToken) payload.devToken = devToken;
+    res.status(201).json(payload);
   })
 );
 
@@ -179,13 +205,44 @@ router.post(
   })
 );
 
-// POST /api/auth/verify-email (stub)
+// POST /api/auth/verify-email — confirmation d'adresse par le jeton reçu par e-mail
 router.post(
   '/verify-email',
-  authRequired,
+  rateLimit('verify-email', 20),
   asyncHandler((req, res) => {
-    db.prepare('UPDATE users SET emailVerified = 1, updatedAt = ? WHERE id = ?').run(now(), req.user.id);
-    res.json({ ok: true, emailVerified: true });
+    const token = clean(req.body.token, 100);
+    const row = db.prepare(`SELECT * FROM token WHERE token = ? AND purpose = 'VERIFY_EMAIL' AND usedAt IS NULL`).get(token);
+    if (!row || new Date(row.expiresAt) < new Date()) return badRequest(res, 'Lien de vérification invalide ou expiré.');
+    db.prepare('UPDATE users SET emailVerified = 1, updatedAt = ? WHERE id = ?').run(now(), row.userId);
+    db.prepare('UPDATE token SET usedAt = ? WHERE id = ?').run(now(), row.id);
+    logAudit(row.userId, 'EMAIL_VERIFIED', 'USER', row.userId, null, req);
+    res.json({ ok: true, message: 'Adresse e-mail vérifiée. Merci !' });
+  })
+);
+
+// POST /api/auth/resend-verification — renvoie le lien de vérification (utilisateur connecté)
+router.post(
+  '/resend-verification',
+  authRequired,
+  rateLimit('resend-verification', 5),
+  asyncHandler(async (req, res) => {
+    if (req.user.emailVerified) return res.json({ ok: true, alreadyVerified: true });
+    const devToken = await sendVerification(req, req.user);
+    const payload = { ok: true, message: 'E-mail de vérification envoyé.' };
+    if (devToken) payload.devToken = devToken;
+    res.json(payload);
+  })
+);
+
+// GET /api/auth/check-username?username= — disponibilité du pseudo en direct (inscription)
+router.get(
+  '/check-username',
+  rateLimit('check-username', 30),
+  asyncHandler((req, res) => {
+    const username = clean(req.query.username, 40);
+    if (!username || username.length < 3) return res.json({ available: false, reason: 'too-short' });
+    const taken = db.prepare('SELECT id FROM users WHERE lower(username) = lower(?)').get(username);
+    res.json({ available: !taken });
   })
 );
 

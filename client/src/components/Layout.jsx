@@ -97,6 +97,7 @@ export default function Layout({ children }) {
             <div>
               <div><Link to="/">Accueil</Link> · <Link to="/rechercher">Recherche</Link> · <Link to="/communaute">Communauté</Link></div>
               <div><Link to="/publier">Partager un prix</Link> · <Link to="/pharmacies">Pharmacies</Link></div>
+              <div><Link to="/conditions">Conditions d’utilisation</Link></div>
               {user && <div><Link to="/profil">Mon profil</Link> · <a href="#logout" onClick={(e) => { e.preventDefault(); doLogout(); }}>Déconnexion</a></div>}
             </div>
           </div>

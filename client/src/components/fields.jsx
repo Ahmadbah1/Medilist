@@ -121,31 +121,70 @@ export function medicineTitle(m) {
   return parts.join(' — ');
 }
 
-// Champ mot de passe avec bouton afficher/masquer (👁️) — utilisé partout où un mot de passe est saisi
+// Champ mot de passe avec bouton afficher/masquer (👁️) et alerte Verr. Maj —
+// utilisé partout où un mot de passe est saisi (connexion, inscription, profil…).
 export function PasswordInput({ value, onChange, autoComplete, required, minLength, id, name, placeholder }) {
   const [show, setShow] = useState(false);
+  const [caps, setCaps] = useState(false);
+  const trackCaps = (e) => {
+    try { setCaps(Boolean(e.getModifierState && e.getModifierState('CapsLock'))); } catch { /* ignore */ }
+  };
   return (
-    <div className="password-wrap">
-      <input
-        id={id}
-        name={name}
-        type={show ? 'text' : 'password'}
-        value={value}
-        onChange={onChange}
-        autoComplete={autoComplete}
-        required={required}
-        minLength={minLength}
-        placeholder={placeholder}
-      />
-      <button
-        type="button"
-        className="password-toggle"
-        onClick={() => setShow((s) => !s)}
-        aria-label={show ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
-        title={show ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
-      >
-        {show ? '🙈' : '👁️'}
-      </button>
+    <div>
+      <div className="password-wrap">
+        <input
+          id={id}
+          name={name}
+          type={show ? 'text' : 'password'}
+          value={value}
+          onChange={onChange}
+          onKeyDown={trackCaps}
+          onKeyUp={trackCaps}
+          onBlur={() => setCaps(false)}
+          autoComplete={autoComplete}
+          required={required}
+          minLength={minLength}
+          placeholder={placeholder}
+        />
+        <button
+          type="button"
+          className="password-toggle"
+          onClick={() => setShow((s) => !s)}
+          aria-label={show ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+          title={show ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+        >
+          {show ? '🙈' : '👁️'}
+        </button>
+      </div>
+      {caps && <div className="caps-hint" role="status">⚠️ Verr. Maj activée</div>}
+    </div>
+  );
+}
+
+// Jauge de force du mot de passe (indicative, calculée côté client en direct)
+export function PasswordStrength({ password }) {
+  const pwd = String(password || '');
+  if (!pwd) return null;
+  const checks = [
+    { label: '8 caractères minimum', ok: pwd.length >= 8 },
+    { label: '12 caractères ou plus', ok: pwd.length >= 12 },
+    { label: 'Majuscules + minuscules', ok: /[a-zà-ÿ]/.test(pwd) && /[A-ZÀ-ÖØ-Þ]/.test(pwd) },
+    { label: 'Un chiffre ou un symbole', ok: /[0-9]/.test(pwd) || /[^A-Za-z0-9À-ÿ]/.test(pwd) }
+  ];
+  const score = checks.filter((c) => c.ok).length;
+  const labels = ['Très faible', 'Faible', 'Moyen', 'Assez fort', 'Fort'];
+  const levels = ['weak', 'weak', 'fair', 'good', 'strong'];
+  return (
+    <div className="strength" aria-live="polite">
+      <div className="strength-bar">
+        <div className={'strength-fill ' + levels[score]} style={{ width: Math.max(8, (score / 4) * 100) + '%' }} />
+      </div>
+      <div className="strength-label">Force : <strong>{labels[score]}</strong></div>
+      <ul className="strength-list">
+        {checks.map((c) => (
+          <li key={c.label} className={c.ok ? 'ok' : ''}>{c.ok ? '✓' : '○'} {c.label}</li>
+        ))}
+      </ul>
     </div>
   );
 }

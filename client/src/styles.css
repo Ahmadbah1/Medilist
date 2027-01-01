@@ -298,3 +298,21 @@ textarea { min-height: 120px; resize: vertical; }
 .password-toggle { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; font-size: 1.1rem; line-height: 1; padding: 6px 8px; border-radius: 8px; }
 .password-toggle:hover { background: rgba(8,147,105,.12); }
 .google-btn { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 10px; text-decoration: none; }
+
+/* --- Force du mot de passe, alerte Verr. Maj, consentement, bannière vérification --- */
+.caps-hint { color: #b45309; font-size: .82rem; margin-top: 4px; }
+.strength { margin-top: 8px; }
+.strength-bar { height: 8px; border-radius: 99px; background: #e5e7eb; overflow: hidden; }
+.strength-fill { height: 100%; border-radius: 99px; transition: width .2s ease; }
+.strength-fill.weak { background: #dc2626; }
+.strength-fill.fair { background: #ea580c; }
+.strength-fill.good { background: #ca8a04; }
+.strength-fill.strong { background: #089369; }
+.strength-label { font-size: .85rem; margin-top: 4px; }
+.strength-list { list-style: none; padding: 0; margin: 6px 0 0; font-size: .82rem; color: var(--muted); }
+.strength-list li { margin: 2px 0; }
+.strength-list li.ok { color: var(--green-dark); font-weight: 600; }
+.consent-row { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; font-size: .92rem; }
+.consent-row input { width: auto; margin-top: 3px; flex: none; }
+.consent-row a { color: var(--green-dark); font-weight: 600; }
+.verify-banner { background: #fff8e1; border: 1px solid #e8c547; margin-top: 16px; }

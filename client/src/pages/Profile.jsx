@@ -5,7 +5,7 @@ import { api, formatNumber, timeAgo, formatPrice } from '../api.js';
 import { useAuth, useToast } from '../AuthContext.jsx';
 import { useAsync } from '../hooks.js';
 import { Loading, EmptyState, Avatar, RoleBadge, Field, TrustBadge, DemoBadge } from '../components/ui.jsx';
-import { PasswordInput } from '../components/fields.jsx';
+import { PasswordInput, PasswordStrength } from '../components/fields.jsx';
 import PriceCard from '../components/PriceCard.jsx';
 import ReportModal from '../components/ReportModal.jsx';
 
@@ -39,6 +39,7 @@ export default function Profile() {
 
   return (
     <div className="container">
+      {!user.emailVerified && <VerifyEmailBanner />}
       <div className="page-head">
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
           <Avatar user={user} size={56} />
@@ -223,6 +224,7 @@ function Security({ user }) {
         <h3>Changer le mot de passe</h3>
         <Field label="Mot de passe actuel" required><PasswordInput value={current} onChange={(e) => setCurrent(e.target.value)} required /></Field>
         <Field label="Nouveau mot de passe" required><PasswordInput value={next} onChange={(e) => setNext(e.target.value)} required minLength={8} /></Field>
+        <PasswordStrength password={next} />
         <Field label="Confirmer" required><PasswordInput value={confirm} onChange={(e) => setConfirm(e.target.value)} required minLength={8} /></Field>
         {error && <div className="error-text">{error}</div>}
         <button className="btn primary mt">Mettre à jour</button>
@@ -313,6 +315,41 @@ export function PublicProfile() {
         )}
       </section>
       {showReport && <ReportModal targetType="USER" targetId={u.id} onClose={() => setShowReport(false)} />}
+    </div>
+  );
+}
+
+// Bannière « e-mail non vérifié » avec renvoi du lien de confirmation
+function VerifyEmailBanner() {
+  const { showToast } = useToast();
+  const [busy, setBusy] = useState(false);
+  const [devToken, setDevToken] = useState(null);
+  async function resend() {
+    setBusy(true);
+    try {
+      const r = await api.post('/auth/resend-verification', {});
+      if (r.devToken) setDevToken(r.devToken);
+      showToast(r.alreadyVerified ? 'Votre e-mail est déjà vérifié.' : 'E-mail de vérification envoyé.', 'success');
+    } catch (e) {
+      showToast(e.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="card verify-banner">
+      <strong>📧 Vérifiez votre adresse e-mail</strong>
+      <p className="mt">Confirmez votre e-mail pour sécuriser votre compte et être sûr de recevoir les liens de récupération de mot de passe.</p>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button type="button" className="btn primary small" onClick={resend} disabled={busy}>
+          {busy ? 'Envoi…' : 'Renvoyer l’e-mail de vérification'}
+        </button>
+        {devToken && (
+          <Link className="btn outline small" to={`/verifier-email?token=${devToken}`}>
+            ✅ Vérifier mon e-mail (démo)
+          </Link>
+        )}
+      </div>
     </div>
   );
 }
