@@ -93,11 +93,18 @@ export function findOrCreateGoogleUser(profile, req) {
   let user = db.prepare('SELECT * FROM users WHERE googleSub = ?').get(sub);
   if (user) return { user, created: false, linked: false };
 
+  // Photo Google éventuelle (utilisée seulement si l'utilisateur n'a pas encore de photo)
+  const picture = /^https:\/\/[^\s]+$/.test(String(profile.picture || '')) ? String(profile.picture).slice(0, 500) : null;
+
   // 2) Compte existant avec le même e-mail (vérifié par Google) -> liaison des deux
   user = db.prepare('SELECT * FROM users WHERE lower(email) = ?').get(email);
   if (user) {
     if (!emailVerified) throw new Error('E-mail Google non vérifié');
-    db.prepare('UPDATE users SET googleSub = ?, updatedAt = ? WHERE id = ?').run(sub, now(), user.id);
+    if (picture && !user.avatarUrl && !user.avatarFile) {
+      db.prepare('UPDATE users SET googleSub = ?, avatarUrl = ?, updatedAt = ? WHERE id = ?').run(sub, picture, now(), user.id);
+    } else {
+      db.prepare('UPDATE users SET googleSub = ?, updatedAt = ? WHERE id = ?').run(sub, now(), user.id);
+    }
     return { user: db.prepare('SELECT * FROM users WHERE id = ?').get(user.id), created: false, linked: true };
   }
 
@@ -109,9 +116,9 @@ export function findOrCreateGoogleUser(profile, req) {
   // « Mot de passe oublié » (lien envoyé à l'e-mail du compte).
   const passwordHash = hashPassword(randomUUID() + randomUUID());
   const created = db.prepare(
-    `INSERT INTO users (username, email, passwordHash, googleSub, role, status, emailVerified, createdAt, updatedAt)
-     VALUES (?, ?, ?, ?, 'MEMBER', 'ACTIVE', 1, ?, ?)`
-  ).run(username, email, passwordHash, sub, now(), now());
+    `INSERT INTO users (username, email, passwordHash, googleSub, avatarUrl, role, status, emailVerified, createdAt, updatedAt)
+     VALUES (?, ?, ?, ?, ?, 'MEMBER', 'ACTIVE', 1, ?, ?)`
+  ).run(username, email, passwordHash, sub, picture, now(), now());
   const id = Number(created.lastInsertRowid);
   db.prepare('INSERT INTO user_reputation (userId) VALUES (?)').run(id);
   recalculateReputation(id);

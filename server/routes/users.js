@@ -1,6 +1,6 @@
 // Profils publics et recherche d'utilisateurs
 import { Router } from 'express';
-import { db } from '../db.js';
+import { db, avatarDisplayUrl } from '../db.js';
 import { authRequired } from '../middleware/auth.js';
 import { asyncHandler, notFound, badRequest, clean, intOrNull } from './helpers.js';
 import { priceReportRows } from '../queries.js';
@@ -16,11 +16,11 @@ router.get(
     if (!q) return badRequest(res, 'q requis.');
     const rows = db
       .prepare(
-        `SELECT id, username, avatarUrl, role, reputationScore FROM users
-         WHERE username LIKE ? AND status != 'DELETED' ORDER BY username LIMIT 10`
+        `SELECT id, username, displayName, avatarUrl, avatarFile, role, reputationScore FROM users
+         WHERE username LIKE ? AND status != 'DELETED' AND (profilePublic = 1 OR id = ?) ORDER BY username LIMIT 10`
       )
-      .all(`%${q.toLowerCase()}%`);
-    res.json({ users: rows });
+      .all(`%${q.toLowerCase()}%`, req.user.id);
+    res.json({ users: rows.map((r) => ({ ...r, avatarFile: undefined, avatarUrl: avatarDisplayUrl(r) })) });
   })
 );
 
@@ -31,6 +31,21 @@ router.get(
     const id = intOrNull(req.params.id);
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
     if (!user || user.status === 'DELETED') return notFound(res, 'Utilisateur introuvable.');
+    // Profil privé : seuls le propriétaire et l'équipe de modération voient le détail
+    const isOwner = req.user && req.user.id === user.id;
+    const isStaff = req.user && ['MODERATOR', 'ADMIN', 'SUPER_ADMIN'].includes(req.user.role);
+    if (user.profilePublic === 0 && !isOwner && !isStaff) {
+      return res.json({
+        user: {
+          id: user.id, username: user.username, displayName: user.displayName || null,
+          avatarUrl: avatarDisplayUrl(user), role: user.role, status: user.status,
+          reputationScore: user.reputationScore, createdAt: user.createdAt, isDemo: user.isDemo
+        },
+        private: true,
+        reputation: null, stats: null, recentContributions: [], pharmacy: null
+      });
+    }
+    const city = user.cityId ? db.prepare('SELECT name FROM city WHERE id = ?').get(user.cityId) : null;
     const rep = db.prepare('SELECT * FROM user_reputation WHERE userId = ?').get(id);
     const contributions = priceReportRows({ authorId: id, status: ['ACTIVE'], limit: 5 });
     const totalReports = db.prepare("SELECT COUNT(*) n FROM price_report WHERE authorId=? AND status='ACTIVE'").get(id).n;
@@ -45,8 +60,12 @@ router.get(
       user: {
         id: user.id,
         username: user.username,
-        avatarUrl: user.avatarUrl,
+        displayName: user.displayName || null,
+        avatarUrl: avatarDisplayUrl(user),
         bio: user.bio,
+        cityName: city?.name || null,
+        occupation: user.occupation || null,
+        websiteUrl: user.websiteUrl || null,
         role: user.role,
         status: user.status,
         reputationScore: user.reputationScore,

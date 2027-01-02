@@ -15,7 +15,8 @@ export function verifyPassword(pw, hash) {
 }
 
 export function signToken(user) {
-  return jwt.sign({ id: user.id, role: user.role }, JWT_SECRET, { expiresIn: '7d' });
+  // tv (tokenVersion) : changer de mot de passe ou « tout déconnecter » invalide les anciens jetons
+  return jwt.sign({ id: user.id, role: user.role, tv: user.tokenVersion || 0 }, JWT_SECRET, { expiresIn: '7d' });
 }
 
 export function newCsrf() {
@@ -54,6 +55,8 @@ export function loadUser(req) {
     const payload = jwt.verify(token, JWT_SECRET);
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(payload.id);
     if (!user || user.status === 'DELETED') return null;
+    // Session invalidée (mot de passe changé / déconnexion globale) : tv ne correspond plus
+    if ((payload.tv || 0) !== (user.tokenVersion || 0)) return null;
     return user;
   } catch {
     return null;

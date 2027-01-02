@@ -264,6 +264,7 @@ export function VerifyEmail() {
   const { refresh } = useAuth();
   const [state, setState] = useState('loading'); // loading | ok | error
   const [message, setMessage] = useState('');
+  const [changed, setChanged] = useState(false);
 
   useEffect(() => {
     const token = searchParams.get('token');
@@ -275,6 +276,7 @@ export function VerifyEmail() {
     api.post('/auth/verify-email', { token })
       .then(async (r) => {
         setState('ok');
+        setChanged(!!r.changed);
         setMessage(r.message || 'Adresse e-mail vérifiée.');
         await refresh().catch(() => {});
       })
@@ -295,7 +297,7 @@ export function VerifyEmail() {
         )}
         {state === 'ok' && (
           <>
-            <h1>✅ E-mail vérifié</h1>
+            <h1>{changed ? '✅ Adresse e-mail mise à jour' : '✅ E-mail vérifié'}</h1>
             <p>{message}</p>
             <p className="mt"><Link className="btn primary" to="/profil">Aller à mon profil</Link></p>
           </>

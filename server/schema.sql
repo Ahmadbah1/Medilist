@@ -24,7 +24,19 @@ CREATE TABLE IF NOT EXISTS users (
   googleSub      TEXT UNIQUE,
   consentAt      TEXT,
   avatarUrl      TEXT,
+  avatarFile     TEXT, -- fichier téléversé (UPLOAD_DIR/avatars/), prioritaire sur avatarUrl
+  displayName    TEXT, -- nom affiché publiquement (à défaut : username)
   bio            TEXT,
+  cityId         INTEGER REFERENCES city(id) ON DELETE SET NULL,
+  birthDate      TEXT, -- YYYY-MM-DD, jamais affiché publiquement
+  occupation     TEXT, -- profession/activité affichée si profil public
+  websiteUrl     TEXT,
+  pendingEmail   TEXT, -- changement d'e-mail en attente de confirmation (jeton CHANGE_EMAIL)
+  profilePublic  INTEGER NOT NULL DEFAULT 1,
+  notifyPrices   INTEGER NOT NULL DEFAULT 1,
+  notifyComments INTEGER NOT NULL DEFAULT 1,
+  notifyModeration INTEGER NOT NULL DEFAULT 1,
+  tokenVersion   INTEGER NOT NULL DEFAULT 0, -- invalider toutes les sessions (mot de passe changé, etc.)
   role           TEXT NOT NULL DEFAULT 'MEMBER'
                  CHECK (role IN ('MEMBER','TRUSTED_CONTRIBUTOR','HEALTH_PROFESSIONAL','PHARMACY','MODERATOR','ADMIN','SUPER_ADMIN')),
   status         TEXT NOT NULL DEFAULT 'ACTIVE'

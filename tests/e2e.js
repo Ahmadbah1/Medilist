@@ -155,6 +155,9 @@ try {
     const rl = await relogin.post('/auth/login', { identifier: 'member', password: 'newpass12345' });
     check('connexion avec le nouveau mot de passe -> 200', rl.status === 200);
     await relogin.post('/auth/change-password', { current: 'newpass12345', next: 'demo12345' });
+    // Le changement de mot de passe invalide les autres sessions (tokenVersion) :
+    // la session `member` principale est réalignée sur la session fraîche réémise.
+    member.cookies = new Map(relogin.cookies);
   }
   await new Promise((r) => setTimeout(r, 200));
   check('sans SMTP : lien de réinitialisation journalisé ([mail:stub])', serverLog.includes('[mail:stub]'));
@@ -415,6 +418,93 @@ try {
     proc2.kill('SIGTERM');
     await new Promise((r) => setTimeout(r, 300));
   }
+
+  // --- Compte professionnel : profil étendu, photo, e-mail, préférences, sessions ---
+  {
+    const pro = new Client();
+    let rr = await pro.post('/auth/register', { username: 'profil.pro', email: 'profil.pro@exemple.cm', password: 'motdepasse42', consent: true });
+    check('Profil pro : inscription -> 201', rr.status === 201, JSON.stringify(rr.json).slice(0, 150));
+    const proId = rr.json.user?.id;
+
+    const geo = await fetch(`${BASE}/geography/regions`).then((r) => r.json());
+    const firstCity = geo.regions?.[0]?.cities?.[0];
+    check('Profil pro : géographie disponible pour la ville', !!firstCity);
+
+    rr = await pro.put('/me', { displayName: 'Profil Pro', occupation: 'Pharmacien', websiteUrl: 'www.mon-site.cm', birthDate: '1990-05-12', cityId: firstCity.id, bio: 'Membre actif de la communauté.' });
+    check('Profil pro : mise à jour infos -> 200 + nom affiché', rr.status === 200 && rr.json.user?.displayName === 'Profil Pro', JSON.stringify(rr.json).slice(0, 200));
+    rr = await pro.get('/auth/me');
+    check('Profil pro : ville + site web (https ajouté) persistés', rr.json.user?.cityName === firstCity.name && rr.json.user?.websiteUrl === 'https://www.mon-site.cm', JSON.stringify(rr.json.user).slice(0, 250));
+    rr = await pro.put('/me', { websiteUrl: 'pas une url' });
+    check('Profil pro : site web invalide -> 400', rr.status === 400);
+    rr = await pro.put('/me', { birthDate: '2999-01-01' });
+    check('Profil pro : date de naissance future -> 400', rr.status === 400);
+    rr = await pro.put('/me', { cityId: 999999 });
+    check('Profil pro : ville inconnue -> 400', rr.status === 400);
+
+    const visitor = new Client();
+    rr = await visitor.get(`/users/${proId}`);
+    check('Profil public : nom affiché, ville, métier visibles', rr.json.user?.displayName === 'Profil Pro' && rr.json.user?.cityName === firstCity.name && rr.json.user?.occupation === 'Pharmacien' && !rr.json.private, JSON.stringify(rr.json.user).slice(0, 250));
+
+    rr = await pro.put('/me/preferences', { profilePublic: false });
+    check('Préférences : profil passé en privé', rr.status === 200 && rr.json.user?.profilePublic === 0);
+    rr = await visitor.get(`/users/${proId}`);
+    check('Préférences : profil privé masque bio/contributions aux visiteurs', rr.json.private === true && !rr.json.user?.bio && Array.isArray(rr.json.recentContributions) && rr.json.recentContributions.length === 0);
+    rr = await pro.get(`/users/${proId}`);
+    check('Préférences : le propriétaire voit toujours son profil complet', !rr.json.private && rr.json.user?.displayName === 'Profil Pro');
+    rr = await pro.put('/me/preferences', { profilePublic: true, notifyPrices: false });
+    check('Préférences : notifications prix désactivées persistées', rr.json.user?.notifyPrices === 0);
+    rr = await pro.put('/me/preferences', { notifyPrices: true });
+
+    const fd = new FormData();
+    fd.append('avatar', new Blob([PNG], { type: 'image/png' }), 'avatar.png');
+    rr = await pro.postForm('/me/avatar', fd);
+    check('Photo : téléversement -> 200 avatarUrl /api/avatars/:id', rr.status === 200 && rr.json.avatarUrl === `/api/avatars/${proId}`, JSON.stringify(rr.json));
+    const av = await fetch(`${BASE}/avatars/${proId}`);
+    check('Photo : servie publiquement (image/png)', av.status === 200 && (av.headers.get('content-type') || '').includes('image/png'));
+    rr = await visitor.get(`/users/${proId}`);
+    check('Photo : présente sur le profil public', rr.json.user?.avatarUrl === `/api/avatars/${proId}`);
+    rr = await pro.del('/me/avatar');
+    const av2 = await fetch(`${BASE}/avatars/${proId}`);
+    check('Photo : retrait -> 404 ensuite', rr.status === 200 && av2.status === 404);
+
+    rr = await pro.post('/me/email', { email: 'nouveau.profil@exemple.cm', password: 'mauvais' });
+    check('E-mail : mauvais mot de passe -> 400', rr.status === 400);
+    rr = await pro.post('/me/email', { email: 'nouveau.profil@exemple.cm', password: 'motdepasse42' });
+    check('E-mail : demande acceptée + jeton démo', rr.status === 200 && !!rr.json.devToken, JSON.stringify(rr.json));
+    const changeToken = rr.json.devToken;
+    rr = await pro.get('/auth/me');
+    check('E-mail : ancienne adresse toujours active (pendingEmail)', rr.json.user?.email === 'profil.pro@exemple.cm' && rr.json.user?.pendingEmail === 'nouveau.profil@exemple.cm');
+    rr = await new Client().post('/auth/verify-email', { token: changeToken });
+    check('E-mail : confirmation -> changed:true', rr.status === 200 && rr.json.changed === true, JSON.stringify(rr.json));
+    rr = await pro.get('/auth/me');
+    check('E-mail : nouvelle adresse appliquée', rr.json.user?.email === 'nouveau.profil@exemple.cm' && !rr.json.user?.pendingEmail);
+    const relog = new Client();
+    rr = await relog.post('/auth/login', { identifier: 'nouveau.profil@exemple.cm', password: 'motdepasse42' });
+    check('E-mail : connexion avec la nouvelle adresse', rr.status === 200);
+    rr = await pro.post('/me/email', { email: 'encore.un@exemple.cm', password: 'motdepasse42' });
+    rr = await pro.post('/me/cancel-email-change', {});
+    const me2 = await pro.get('/auth/me');
+    check('E-mail : annulation du changement en attente', rr.status === 200 && !me2.json.user?.pendingEmail);
+
+    rr = await relog.post('/auth/logout-all', {});
+    check('Sessions : logout-all -> 200', rr.status === 200);
+    rr = await relog.get('/auth/me');
+    check('Sessions : anciennes sessions invalidées (401)', rr.status === 401);
+
+    const sess = new Client();
+    const l1 = await sess.post('/auth/login', { identifier: 'profil.pro', password: 'motdepasse42' });
+    const bearerOld = sess.cookies.get('ml_token');
+    check('Sessions : connexion pour test Bearer', l1.status === 200 && !!bearerOld);
+    rr = await sess.post('/auth/change-password', { current: 'motdepasse42', next: 'nouveau-mdp-456' });
+    check('Sessions : changement de mot de passe -> 200', rr.status === 200);
+    const bearerCheck = await fetch(`${BASE}/auth/me`, { headers: { authorization: `Bearer ${bearerOld}` } });
+    check('Sessions : ancien jeton rejeté après changement de mdp', bearerCheck.status === 401);
+    rr = await sess.get('/auth/me');
+    check('Sessions : session actuelle réémise (toujours connectée)', rr.status === 200);
+    rr = await sess.post('/auth/change-password', { current: 'nouveau-mdp-456', next: 'motdepasse42' });
+    check('Sessions : mot de passe restauré', rr.status === 200);
+  }
+
 } catch (e) {
   failed++;
   console.error('Erreur pendant les tests :', e);

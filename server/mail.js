@@ -133,3 +133,44 @@ export async function sendVerificationEmail(email, verifyUrl) {
     return { sent: false, stub: false, error: err.message };
   }
 }
+
+// Changement d'adresse e-mail : même page de confirmation (/verifier-email),
+// le jeton CHANGE_EMAIL bascule l'adresse seulement après confirmation.
+export async function sendEmailChangeEmail(email, verifyUrl) {
+  if (!isMailConfigured()) {
+    console.log(`[mail:stub] CHANGE_EMAIL pour ${email} -> ${verifyUrl}`);
+    return { sent: false, stub: true };
+  }
+  const subject = 'Confirmez votre nouvelle adresse e-mail MediList';
+  const text = [
+    'Bonjour,',
+    '',
+    'Vous avez demandé à utiliser cette adresse comme nouvel e-mail de votre compte MediList.',
+    'Confirmez en cliquant sur le lien suivant (valide 24 heures) :',
+    verifyUrl,
+    '',
+    "Votre adresse actuelle reste inchangée tant que ce lien n'est pas cliqué.",
+    "Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.",
+    '',
+    '— MediList 🇨🇲 (Initiative citoyenne pour un avenir radieux)'
+  ].join('\n');
+  const url = escapeHtml(verifyUrl);
+  const html = [
+    '<div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;max-width:520px;margin:0 auto;color:#0d2f24">',
+    '<h2 style="color:#056e4f">Confirmez votre nouvelle adresse e-mail</h2>',
+    '<p>Vous avez demandé à utiliser cette adresse comme nouvel e-mail de votre compte MediList. Cliquez sur le bouton ci-dessous pour valider le changement.</p>',
+    '<p style="text-align:center;margin:24px 0"><a href="' + url + '" style="background:#089369;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:600;display:inline-block">✅ Confirmer le changement</a></p>',
+    '<p style="color:#576f65;font-size:14px">Ce lien est valide 24 heures. Votre adresse actuelle reste inchangée tant qu’il n’est pas cliqué. S’il ne fonctionne pas, copiez-le dans votre navigateur :<br>' + url + '</p>',
+    "<p style=\\\"color:#576f65;font-size:14px\\\">Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.</p>",
+    '<p style="color:#576f65;font-size:14px">— MediList 🇨🇲</p>',
+    '</div>'
+  ].join('\n');
+  try {
+    await getTransporter().sendMail({ from: fromAddress(), to: email, subject, text, html });
+    console.log(`[mail] E-mail de changement envoyé à ${email}`);
+    return { sent: true, stub: false };
+  } catch (err) {
+    console.error('[mail] Échec envoi e-mail de changement :', err.message);
+    return { sent: false, stub: false, error: err.message };
+  }
+}
