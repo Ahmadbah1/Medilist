@@ -1,6 +1,7 @@
 {
   "name": "MediList 🇨🇲",
   "short_name": "MediList",
+  "id": "/",
   "description": "Initiative citoyenne pour un avenir radieux — trouver un prix, partager un prix, vérifier l'information, comparer les prix.",
   "lang": "fr",
   "start_url": "/",
@@ -8,8 +9,10 @@
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#089369",
+  "categories": ["health", "utilities"],
   "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/logo-mark.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

@@ -22,6 +22,26 @@ export default function Layout({ children }) {
     return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   });
 
+  const [installPrompt, setInstallPrompt] = useState(null);
+
+  useEffect(() => {
+    const onBeforeInstall = (e) => { e.preventDefault(); setInstallPrompt(e); };
+    const onInstalled = () => setInstallPrompt(null);
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  async function promptInstall() {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    try { await installPrompt.userChoice; } catch { /* ignore */ }
+    setInstallPrompt(null);
+  }
+
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     try { localStorage.setItem('ml-theme', theme); } catch { /* ignore */ }
@@ -74,6 +94,17 @@ export default function Layout({ children }) {
             </span>
           </Link>
           <div className="header-actions">
+            {installPrompt && (
+              <button
+                type="button"
+                className="btn ghost small"
+                onClick={promptInstall}
+                title={t('installApp')}
+                aria-label={t('installApp')}
+              >
+                📲 <span className="lang-code">{t('installApp')}</span>
+              </button>
+            )}
             <button
               type="button"
               className="icon-btn theme-toggle"

@@ -508,3 +508,11 @@ h2 { font-size: clamp(1.1rem, 3.5vw, 1.3rem); }
   .header-actions .btn.small { font-size: .75rem; padding: 6px 8px; }
   .brand { font-size: .95rem; }
 }
+
+/* --- PWA / multi-plateforme : tactile, hauteurs dynamiques, zones sûres --- */
+body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+.modal { max-height: 88dvh; }
+@media (max-width: 760px) {
+  .modal { max-height: 92dvh; }
+  .toast { bottom: calc(88px + env(safe-area-inset-bottom)); }
+}
