@@ -2,6 +2,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { ensureLocalities } from './localities.js';
+import { ensureImportedPharmacies } from './import_pharmacies.js';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -56,6 +57,10 @@ for (const [col, def] of Object.entries(PROFILE_COLUMNS)) {
 
 // Migration douce : toutes les localités du Cameroun dans les menus déroulants
 try { ensureLocalities(db, slugify); } catch { /* les régions/forage existent au seed */ }
+
+// Migration douce : pharmacies réelles de l'annuaire Ubipharm (fiches PENDING non vérifiées).
+// Sur une base fraîche il n'y a encore aucune localité : le seed insérera les fiches.
+try { transaction(() => ensureImportedPharmacies(db, slugify)); } catch { /* idem ci-dessus */ }
 
 // Migration douce : horaires spéciaux/fériés des pharmacies
 if (!db.prepare('PRAGMA table_info(pharmacy)').all().some((c) => c.name === 'openingHoursSpecial')) {

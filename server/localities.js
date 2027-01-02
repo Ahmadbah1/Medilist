@@ -11,7 +11,7 @@ export const LOCALITIES = {
   CE: [
     'Yaoundé', 'Bafia', 'Mbalmayo', 'Obala', 'Okola', 'Mfou', 'Esse', 'Akonolinga', 'Ayos',
     'Nanga-Eboko', 'Monatele', "Sa'a", 'Ombessa', 'Ntui', 'Yoko', 'Mbandjock', 'Batchenga',
-    'Evodoula', 'Ngoro', 'Minta', 'Bikok', 'Nkolafamba'
+    'Evodoula', 'Ngoro', 'Minta', 'Bikok', 'Nkolafamba', 'Boumnyebel', 'Ebebda', 'Éséka', 'Ngoumou', 'Nkoteng', 'Soa'
   ],
   ES: [
     'Bertoua', 'Batouri', 'Yokadouma', 'Lomié', 'Abong-Mbang', 'Doumé', 'Ngoyla', 'Bétaré-Oya',
@@ -26,7 +26,7 @@ export const LOCALITIES = {
   LT: [
     'Douala', 'Édéa', 'Nkongsamba', 'Yabassi', 'Manjo', 'Loum', 'Penja', 'Njombe-Penja',
     'Mouanko', 'Dizangué', 'Mbanga', 'Melong', 'Nkondjock', 'Baré-Bakem', 'Ébone', 'Yingui',
-    'Udja', 'Somadép'
+    'Udja', 'Somadép', 'Pouma'
   ],
   NO: [
     'Garoua', 'Rey-Bouba', 'Lagdo', 'Figuil', 'Touboro', 'Tcholliré', 'Guider', 'Golombé',
@@ -40,15 +40,15 @@ export const LOCALITIES = {
   OU: [
     'Bafoussam', 'Bangangté', 'Dschang', 'Mbouda', 'Foumban', 'Foumbot', 'Bafang', 'Bandjoun',
     'Baham', 'Batcham', 'Bangou', 'Tonga', 'Kékem', 'Penka-Michel', 'Batié', 'Kouoptamo',
-    'Galim', 'Baleng'
+    'Galim', 'Baleng', 'Babadjou', 'Bamendjou', 'Koutaba', 'Malentouen', 'Santchou'
   ],
   SU: [
     'Ebolowa', 'Sangmélima', 'Djoum', 'Ambam', 'Ma\'an', 'Mengong', 'Oveng', 'Biwong-Bane',
-    'Meyomessala', 'Zoétélé', 'Mvangan', 'Nkolmetet', 'Kribi', 'Campo', 'Bengbis', 'Ngoulemakong'
+    'Meyomessala', 'Zoétélé', 'Mvangan', 'Nkolmetet', 'Kribi', 'Campo', 'Bengbis', 'Ngoulemakong', 'Kyossi'
   ],
   SW: [
     'Buéa', 'Limbé', 'Kumba', 'Tiko', 'Muyuka', 'Mamfe', 'Ekondo-Titi', 'Isangele', 'Tombel',
-    'Mbongé', 'Dikomé', 'Bamusso', 'Mundemba', 'Menji', 'Bangem', 'Konye', 'Owe', 'Bakassi'
+    'Mbongé', 'Dikomé', 'Bamusso', 'Mundemba', 'Menji', 'Bangem', 'Konye', 'Owe', 'Bakassi', 'Mutengene'
   ]
 };
 
