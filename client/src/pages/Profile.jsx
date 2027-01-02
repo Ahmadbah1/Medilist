@@ -514,7 +514,7 @@ function EditProfile({ user, onDone }) {
   }[usernameState];
 
   return (
-    <div style={{ maxWidth: 640 }}>
+    <div className="narrow-col" style={{ maxWidth: 640 }}>
       <AvatarEditor user={user} onDone={onDone} />
       <form className="card" onSubmit={submit}>
         <h3>👤 Informations personnelles</h3>
@@ -621,7 +621,7 @@ function Preferences({ user }) {
 
   if (!prefs) return <Loading />;
   return (
-    <div style={{ maxWidth: 640 }}>
+    <div className="narrow-col" style={{ maxWidth: 640 }}>
       <div className="card mb">
         <h3>🔒 Confidentialité</h3>
         <ToggleRow
@@ -699,7 +699,7 @@ function Security({ user }) {
   }
 
   return (
-    <div style={{ maxWidth: 640 }}>
+    <div className="narrow-col" style={{ maxWidth: 640 }}>
       <div className="card mb">
         <h3>🛡 Sécurité du compte</h3>
         {loading ? <Loading /> : data && (
