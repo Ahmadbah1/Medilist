@@ -470,14 +470,14 @@ h2 { font-size: clamp(1.1rem, 3.5vw, 1.3rem); }
   .bottom-nav a { font-size: .64rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 5px 2px; }
   .bottom-nav a .ico { font-size: 1.05rem; }
 
-  /* Bouton Publier central surélevé (pattern d'application mobile) */
+  /* Bouton Publier central : cercle aligné avec les autres onglets (aucun débordement sur le contenu) */
   .bottom-nav a.bottom-publish { color: var(--green-dark); font-weight: 700; }
   .bottom-nav a.bottom-publish .ico {
     background: linear-gradient(180deg, #0aa977, #07825d);
-    color: #fff; width: 46px; height: 46px; border-radius: 50%;
-    display: grid; place-items: center; font-size: 1.35rem; line-height: 1;
-    margin-top: -20px; border: 3px solid var(--bg);
-    box-shadow: 0 6px 14px rgba(8, 147, 105, 0.4);
+    color: #fff; width: 42px; height: 42px; border-radius: 50%;
+    display: grid; place-items: center; font-size: 1.3rem; line-height: 1;
+    margin-top: 0; border: 3px solid var(--bg);
+    box-shadow: 0 4px 10px rgba(8, 147, 105, 0.35);
   }
 
   /* Tableaux : plus compacts, défilement horizontal propre */
@@ -499,13 +499,18 @@ h2 { font-size: clamp(1.1rem, 3.5vw, 1.3rem); }
   .page-head { padding: 26px 0 10px; }
 }
 
-/* Dégagement bas mobile (le bouton Publier surélevé déborde de la barre) */
+/* Dégagement bas mobile + en-tête mobile sans débordement */
 @media (max-width: 760px) {
-  body { padding-bottom: 88px; }
-  .brand { font-size: 1rem; }
+  body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+  .brand { font-size: 1rem; justify-self: start; min-width: 0; }
+  .app-header .bar { grid-template-columns: minmax(0, 1fr) auto; padding: 8px 12px; gap: 8px; }
+  .header-actions { min-width: 0; }
 }
-@media (max-width: 420px) {
+@media (max-width: 480px) {
+  /* Très petit écran : logo seul (le nom reste en aria-label), boutons d'action compacts */
+  .brand > span { display: none; }
   .header-actions .btn.small { font-size: .75rem; padding: 6px 8px; }
+  .header-actions .icon-btn { min-width: 34px; height: 34px; padding: 0 6px; font-size: .82rem; }
   .brand { font-size: .95rem; }
 }
 
