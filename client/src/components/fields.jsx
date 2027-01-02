@@ -30,7 +30,7 @@ export function GeoFields({ regionId, cityId, neighborhoodId, onChange, showRegi
         </Field>
       )}
       <div className="field-row">
-        <Field label="Ville" required>
+        <Field label="Localité" required>
           <select value={cityId || ''} onChange={(e) => onChange({ cityId: e.target.value ? Number(e.target.value) : null, neighborhoodId: null })}>
             <option value="">— Choisir —</option>
             {cities.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}

@@ -36,7 +36,7 @@ export default function Pharmacies() {
         setPage(1);
         showToast('Pharmacies triées par distance depuis votre position.', 'success');
       },
-      () => { setLocating(false); showToast('Position refusée : activez la géolocalisation ou utilisez les filtres ville/quartier.'); },
+      () => { setLocating(false); showToast('Position refusée : activez la géolocalisation ou utilisez les filtres localité/quartier.'); },
       { timeout: 10000, maximumAge: 300000 }
     );
   }
@@ -102,7 +102,7 @@ export default function Pharmacies() {
       <div className="page-head">
         <div className="breadcrumb"><Link to="/">Accueil</Link> › Pharmacies</div>
         <h1>Pharmacies au Cameroun 🇨🇲</h1>
-        <p className="muted">Annuaire communautaire : Région → Ville → Quartier → Pharmacie. La vérification d'une pharmacie est indépendante du Trust Score de ses prix. Aucun classement payant.</p>
+        <p className="muted">Annuaire communautaire : Région → Localité → Quartier → Pharmacie. La vérification d'une pharmacie est indépendante du Trust Score de ses prix. Aucun classement payant.</p>
         <div className="view-toggle mt">
           <button type="button" className={`btn small ${view === 'liste' ? 'primary' : 'outline'}`} onClick={() => setView('liste')}>📋 Liste</button>
           <button type="button" className={`btn small ${view === 'carte' ? 'primary' : 'outline'}`} onClick={() => setView('carte')}>🗺️ Carte</button>
@@ -137,7 +137,7 @@ export default function Pharmacies() {
             </>
           )}
         </div>
-        <p className="help">La géolocalisation est facultative et ponctuelle : votre position sert uniquement à trier les pharmacies par distance, elle n'est jamais enregistrée. Sans position autorisée, nous affichons « Ville · Quartier ».</p>
+        <p className="help">La géolocalisation est facultative et ponctuelle : votre position sert uniquement à trier les pharmacies par distance, elle n'est jamais enregistrée. Sans position autorisée, nous affichons « Localité · Quartier ».</p>
       </div>
 
       {loading ? <Loading /> : view === 'carte' ? (

@@ -505,6 +505,21 @@ try {
     check('Sessions : mot de passe restauré', rr.status === 200);
   }
 
+
+  // --- Localités : toutes celles du Cameroun dans les menus déroulants ---
+  {
+    const rr = await fetch(`${BASE}/geography/regions`).then((r) => r.json());
+    const all = (rr.regions || []).flatMap((r) => (r.cities || []).map((c) => ({ ...c, region: r.code, regionName: r.name })));
+    check('Localités : au moins 150 localités réparties dans les 10 régions', all.length >= 150 && (rr.regions || []).every((r) => (r.cities || []).length >= 10), String(all.length));
+    const names = new Set(all.map((c) => c.name));
+    check('Localités : Kribi, Kumbo, Yagoua, Buéa présentes', ['Kribi', 'Kumbo', 'Yagoua', 'Buéa'].every((n) => names.has(n)));
+    const kribi = all.find((c) => c.name === 'Kribi');
+    check('Localités : Kribi rattachée au Sud', kribi?.region === 'SU', kribi?.region || '?');
+    const { client: mbr } = await loginAs('member');
+    const upd = await mbr.put('/me', { cityId: kribi.id });
+    check('Localités : choix d’une localité dans le profil -> 200', upd.status === 200 && upd.json.user?.cityName === 'Kribi', JSON.stringify(upd.json).slice(0, 160));
+  }
+
 } catch (e) {
   failed++;
   console.error('Erreur pendant les tests :', e);

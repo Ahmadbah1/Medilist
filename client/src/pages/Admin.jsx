@@ -358,7 +358,7 @@ function GeoAdmin({ onChanged }) {
         {(data?.neighborhoods || []).slice(0, 30).map((n) => <div key={n.id} className="notif-item"><span style={{ flex: 1 }}>🏘 {n.name}</span></div>)}
         <form onSubmit={createHood} className="mt">
           <Field label="Nom du quartier"><input value={hood.name} onChange={(e) => setHood({ ...hood, name: e.target.value })} required /></Field>
-          <Field label="Ville"><select value={hood.cityId} onChange={(e) => setHood({ ...hood, cityId: e.target.value })} required><option value="">—</option>{(data?.cities || []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+          <Field label="Localité"><select value={hood.cityId} onChange={(e) => setHood({ ...hood, cityId: e.target.value })} required><option value="">—</option>{(data?.cities || []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
           <button className="btn outline small mt">Ajouter un quartier</button>
         </form>
       </div>

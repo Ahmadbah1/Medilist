@@ -17,20 +17,33 @@ function badgeFor(p) {
   return '<span class="badge">Non vérifiée</span>';
 }
 
-export default function PharmacyMap({ pharmacies = [], userCoords = null, height = '70vh', onOpenPharmacy }) {
+const TILE_LAYERS = {
+  light: {
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>'
+  },
+  dark: {
+    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions" target="_blank" rel="noreferrer">CARTO</a>'
+  }
+};
+
+const currentTheme = () => (document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+
+export default function PharmacyMap({ pharmacies = [], userCoords = null, height = '70vh', onOpenPharmacy, focusId = null }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const markersRef = useRef(null);
   const userMarkerRef = useRef(null);
+  const tileRef = useRef(null);
+  const markersByIdRef = useRef(new Map());
 
   // Initialisation de la carte (une seule fois)
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
     const map = L.map(containerRef.current, { scrollWheelZoom: true }).setView([3.9, 11.52], 7);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>'
-    }).addTo(map);
+    const themeName = currentTheme();
+    tileRef.current = L.tileLayer(TILE_LAYERS[themeName].url, { maxZoom: 19, attribution: TILE_LAYERS[themeName].attribution }).addTo(map);
     markersRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
     // La taille du conteneur peut changer juste après le montage (onglet fraîchement ouvert)
@@ -49,6 +62,7 @@ export default function PharmacyMap({ pharmacies = [], userCoords = null, height
     const map = mapRef.current;
     if (!map || !markersRef.current) return;
     markersRef.current.clearLayers();
+    markersByIdRef.current.clear();
     if (userMarkerRef.current) {
       map.removeLayer(userMarkerRef.current);
       userMarkerRef.current = null;
@@ -93,9 +107,10 @@ export default function PharmacyMap({ pharmacies = [], userCoords = null, height
           </div>
         </div>`;
 
-      L.marker(latlng, { icon })
+      const marker = L.marker(latlng, { icon })
         .bindPopup(popup, { closeButton: true })
         .addTo(markersRef.current);
+      markersByIdRef.current.set(String(p.id), marker);
     }
 
     if (userCoords) {
@@ -118,6 +133,29 @@ export default function PharmacyMap({ pharmacies = [], userCoords = null, height
       map.setView([userCoords.lat, userCoords.lng], 12);
     }
   }, [pharmacies, userCoords]);
+
+  // Fond de carte clair/sombre selon le thème du site (bascule nuit en direct)
+  useEffect(() => {
+    const observer = new MutationObserver(() => {
+      const map = mapRef.current;
+      if (!map || !tileRef.current) return;
+      const t = currentTheme();
+      map.removeLayer(tileRef.current);
+      tileRef.current = L.tileLayer(TILE_LAYERS[t].url, { maxZoom: 19, attribution: TILE_LAYERS[t].attribution }).addTo(map);
+    });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => observer.disconnect();
+  }, []);
+
+  // Vol vers une pharmacie sélectionnée (liste latérale de la page /carte)
+  useEffect(() => {
+    if (!focusId || !mapRef.current) return;
+    const marker = markersByIdRef.current.get(String(focusId));
+    if (!marker) return;
+    mapRef.current.flyTo(marker.getLatLng(), 15, { duration: 0.9 });
+    const t = setTimeout(() => marker.openPopup(), 950);
+    return () => clearTimeout(t);
+  }, [focusId]);
 
   // Navigation SPA depuis les liens des bulles d'information (évite un rechargement complet)
   function handlePopupClick(e) {

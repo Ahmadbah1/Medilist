@@ -12,6 +12,18 @@ export default function Layout({ children }) {
   const [meta, setMeta] = useState(null);
   const [unread, setUnread] = useState(0);
   const [q, setQ] = useState('');
+  const [theme, setTheme] = useState(() => {
+    try {
+      const saved = localStorage.getItem('ml-theme');
+      if (saved === 'dark' || saved === 'light') return saved;
+    } catch { /* stockage indisponible */ }
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try { localStorage.setItem('ml-theme', theme); } catch { /* ignore */ }
+  }, [theme]);
 
   useEffect(() => {
     api.get('/meta').then(setMeta).catch(() => {});
@@ -43,13 +55,6 @@ export default function Layout({ children }) {
       )}
       <header className="app-header">
         <div className="bar">
-          <Link to="/" className="brand">
-            <img className="brand-logo" src="/logo-mark.png" alt="Logo MediList" width="36" height="36" />
-            <span>
-              MediList 🇨🇲
-              <small>Initiative citoyenne pour un avenir radieux</small>
-            </span>
-          </Link>
           <form className="header-search" onSubmit={submitSearch} role="search">
             <input
               type="search"
@@ -59,7 +64,24 @@ export default function Layout({ children }) {
               aria-label="Rechercher un médicament"
             />
           </form>
+          <Link to="/" className="brand" aria-label="MediList — accueil">
+            <img className="brand-logo" src="/logo-mark.png" alt="Logo MediList" width="40" height="40" />
+            <span>
+              MediList
+              <small>Initiative citoyenne pour un avenir radieux</small>
+            </span>
+          </Link>
           <div className="header-actions">
+            <button
+              type="button"
+              className="icon-btn theme-toggle"
+              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+              aria-label={theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre (nuit)'}
+              title={theme === 'dark' ? 'Mode clair' : 'Mode sombre'}
+            >
+              {theme === 'dark' ? '☀️' : '🌙'}
+            </button>
+            <Link to="/carte" className="btn ghost small desktop-only">🗺 Carte</Link>
             <Link to="/publier" className="btn primary small desktop-only">+ Partager un prix</Link>
             {user ? (
               <>
@@ -90,13 +112,13 @@ export default function Layout({ children }) {
         <div className="container">
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
             <div>
-              <strong><img className="footer-logo" src="/logo-mark.png" alt="" width="26" height="26" /> MediList 🇨🇲</strong>
+              <strong><img className="footer-logo" src="/logo-mark.png" alt="" width="26" height="26" /> MediList</strong>
               <div>Initiative citoyenne pour un avenir radieux</div>
               <div>Trouver un prix → partager un prix → vérifier l'information → comparer les prix.</div>
             </div>
             <div>
               <div><Link to="/">Accueil</Link> · <Link to="/rechercher">Recherche</Link> · <Link to="/communaute">Communauté</Link></div>
-              <div><Link to="/publier">Partager un prix</Link> · <Link to="/pharmacies">Pharmacies</Link></div>
+              <div><Link to="/publier">Partager un prix</Link> · <Link to="/pharmacies">Pharmacies</Link> · <Link to="/carte">🗺 Carte</Link></div>
               <div><Link to="/conditions">Conditions d’utilisation</Link></div>
               {user && <div><Link to="/profil">Mon profil</Link> · <a href="#logout" onClick={(e) => { e.preventDefault(); doLogout(); }}>Déconnexion</a></div>}
             </div>
@@ -110,6 +132,7 @@ export default function Layout({ children }) {
         <NavLink to="/" end> <span className="ico">🏠</span>Accueil</NavLink>
         <NavLink to="/rechercher"><span className="ico">🔎</span>Rechercher</NavLink>
         <NavLink to="/publier"><span className="ico">＋</span>Publier</NavLink>
+        <NavLink to="/carte"><span className="ico">🗺</span>Carte</NavLink>
         <NavLink to="/communaute"><span className="ico">💬</span>Communauté</NavLink>
         <NavLink to={user ? '/profil' : '/connexion'}><span className="ico">👤</span>{user ? 'Profil' : 'Connexion'}</NavLink>
       </nav>
