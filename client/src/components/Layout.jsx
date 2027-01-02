@@ -141,7 +141,7 @@ export default function Layout({ children }) {
         <NavLink to="/" end> <span className="ico">🏠</span>{t('home')}</NavLink>
         <NavLink to="/rechercher"><span className="ico">🔎</span>{t('searchNav')}</NavLink>
         <NavLink to="/publier" className="bottom-publish"><span className="ico">＋</span><span>{t('publish')}</span></NavLink>
-        <NavLink to="/carte"><span className="ico">🗺</span>{t('map')}</NavLink>
+        <NavLink to="/carte">{t('map')}</NavLink>
         <NavLink to={user ? '/profil' : '/connexion'}><span className="ico">👤</span>{user ? t('profile') : t('connexion')}</NavLink>
       </nav>
 
