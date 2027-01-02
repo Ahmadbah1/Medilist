@@ -3,15 +3,15 @@
 //   VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY (générées avec web-push generateVAPIDKeys)
 //   VAPID_SUBJECT (mailto:contact@exemple — requis par les services push)
 // Sans clés, le push est simplement désactivé (l'app continue en in-app + e-mail).
-import { createRequire } from 'node:module';
+import * as webPushNs from 'web-push';
 import { db, now } from './db.js';
 
-const require = createRequire(import.meta.url);
-let webPush = null;
-try {
-  webPush = require('web-push');
-} catch {
-  webPush = null;
+// web-push est un module CommonJS sans export par défaut détectable en ESM :
+// on prend le namespace (fonctions nommées) — import statique traçable par
+// l'emballeur serverless (Vercel), contrairement à un require() dynamique.
+const webPush = webPushNs.default || webPushNs;
+if (typeof webPush?.sendNotification !== 'function') {
+  console.error('[push] module web-push inattendu — notifications push désactivées');
 }
 
 const PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY || '';
@@ -23,7 +23,7 @@ export function pushPublicKey() {
 }
 
 export function pushConfigured() {
-  return Boolean(webPush && PUBLIC_KEY && PRIVATE_KEY);
+  return Boolean(webPush && typeof webPush.sendNotification === 'function' && PUBLIC_KEY && PRIVATE_KEY);
 }
 
 let configured = false;
