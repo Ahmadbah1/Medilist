@@ -6,16 +6,10 @@ import { useAuth, useToast } from '../AuthContext.jsx';
 import { useAsync } from '../hooks.js';
 import { Loading, EmptyState, Pagination, Avatar, RoleBadge, ContributorBadge } from '../components/ui.jsx';
 import { MedicinePicker } from '../components/fields.jsx';
-
-const TYPES = [
-  { value: '', label: 'Tout' },
-  { value: 'DISCUSSION', label: 'Discussions' },
-  { value: 'QUESTION', label: 'Questions' },
-  { value: 'ALERT', label: 'Alertes prix' },
-  { value: 'PRICE_REPORT', label: 'Relevés liés' }
-];
+import { useLang } from '../i18n.jsx';
 
 export default function Community() {
+  const { t } = useLang();
   const { user } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -51,14 +45,21 @@ export default function Community() {
     } catch (e) { showToast(e.message, 'error'); }
   }
 
+  const TYPES = [
+    { value: '', label: t('typeAll') },
+    { value: 'DISCUSSION', label: t('typeDiscussions') },
+    { value: 'QUESTION', label: t('typeQuestions') },
+    { value: 'ALERT', label: t('typePriceAlerts') },
+    { value: 'PRICE_REPORT', label: t('typeLinkedReports') }
+  ];
   const posts = data?.posts || [];
 
   return (
     <div className="container">
       <div className="page-head">
-        <div className="breadcrumb"><Link to="/">Accueil</Link> › Communauté</div>
-        <h1>Communauté MediList</h1>
-        <p className="muted">Discussions, questions et alertes de prix entre citoyens. Aucun avis médical personnalisé : orientez-vous vers un professionnel de santé pour toute question de santé.</p>
+        <div className="breadcrumb"><Link to="/">{t('home')}</Link> › {t('community')}</div>
+        <h1>{t('communityTitle')}</h1>
+        <p className="muted">{t('communityIntro')}</p>
       </div>
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
@@ -67,41 +68,41 @@ export default function Community() {
             <button key={t.value || 'ALL'} className={type === t.value ? 'active' : ''} onClick={() => { setType(t.value); setPage(1); }}>{t.label}</button>
           ))}
         </div>
-        <select value={sort} onChange={(e) => setSort(e.target.value)} style={{ width: 'auto' }} aria-label="Trier">
-          <option value="recent">Plus récent</option>
-          <option value="votes">Meilleurs votes</option>
+        <select value={sort} onChange={(e) => setSort(e.target.value)} style={{ width: 'auto' }} aria-label={t('sortAria')}>
+          <option value="recent">{t('sortMostRecent')}</option>
+          <option value="votes">{t('sortBestVotes')}</option>
         </select>
-        {user && <button className="btn primary small" onClick={() => setShowForm(!showForm)}>Nouvelle publication</button>}
-        {!user && <Link className="btn outline small" to="/connexion">Se connecter pour publier</Link>}
+        {user && <button className="btn primary small" onClick={() => setShowForm(!showForm)}>{t('newPostBtn')}</button>}
+        {!user && <Link className="btn outline small" to="/connexion">{t('signInToPublish')}</Link>}
       </div>
 
-      {medicineId && <p className="badge info">Publications liées au médicament {medicineId} · <Link to="/communaute">tout afficher</Link></p>}
+      {medicineId && <p className="badge info">{t('linkedToMedicinePrefix')} {medicineId} · <Link to="/communaute">{t('showAllLink')}</Link></p>}
 
       {showForm && user && <CreatePostForm onDone={() => { setShowForm(false); reload(); }} initialMedicineId={medicineId} />}
 
       {loading && !data ? <Loading /> : (
         <>
-          {posts.length === 0 ? <EmptyState title="Aucune publication">Lancez la première discussion vérifiée par la communauté.</EmptyState> : posts.map((p) => (
+          {posts.length === 0 ? <EmptyState title={t('noPostsTitle')}>{t('noPostsText')}</EmptyState> : posts.map((p) => (
             <article key={p.id} className="card">
               <div style={{ display: 'flex', gap: 12 }}>
                 <div className="center" style={{ minWidth: 52 }}>
-                  <button className={`btn small ghost ${p.myVote === 'UPVOTE' ? 'primary' : ''}`} onClick={() => vote(p, 'UPVOTE')} aria-label="Vote positif">▲</button>
+                  <button className={`btn small ghost ${p.myVote === 'UPVOTE' ? 'primary' : ''}`} onClick={() => vote(p, 'UPVOTE')} aria-label={t('upvoteAria')}>▲</button>
                   <div style={{ fontWeight: 750, margin: '4px 0' }}>{formatNumber((p.upvotes || 0) - (p.downvotes || 0))}</div>
-                  <button className={`btn small ghost ${p.myVote === 'DOWNVOTE' ? 'primary' : ''}`} onClick={() => vote(p, 'DOWNVOTE')} aria-label="Vote négatif">▼</button>
+                  <button className={`btn small ghost ${p.myVote === 'DOWNVOTE' ? 'primary' : ''}`} onClick={() => vote(p, 'DOWNVOTE')} aria-label={t('downvoteAria')}>▼</button>
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div className="meta">
                     <span className="badge">{p.type}</span>
                     <span className="m"><Avatar user={{ username: p.authorUsername }} size={20} /> <Link to={`/utilisateurs/${p.authorId}`}>{p.authorUsername}</Link> <RoleBadge role={p.authorRole} /> <ContributorBadge level={p.authorLevel} /></span>
                     <span className="m">{timeAgo(p.createdAt)}</span>
-                    <span className="m">💬 {formatNumber(p.commentCount)} commentaire(s)</span>
+                    <span className="m">💬 {formatNumber(p.commentCount)} {t('commentsWord')}</span>
                     {p.medicineName && <span className="m">💊 <Link to={`/medicaments/${p.medicineId}`}>{p.medicineName}</Link></span>}
                   </div>
                   <h3 style={{ marginTop: 6 }}><Link to={`/publications/${p.id}`}>{p.title}</Link></h3>
                   <p className="muted" style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{p.content}</p>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    <Link className="btn ghost small" to={`/publications/${p.id}`}>Lire &amp; commenter</Link>
-                    <button className="btn ghost small" onClick={() => save(p)}>{p.saved ? '🔖 Enregistré' : '🔖 Sauvegarder'}</button>
+                    <Link className="btn ghost small" to={`/publications/${p.id}`}>{t('readCommentBtn')}</Link>
+                    <button className="btn ghost small" onClick={() => save(p)}>{p.saved ? t('savedBtn') : t('saveBtn')}</button>
                   </div>
                 </div>
               </div>
@@ -115,6 +116,7 @@ export default function Community() {
 }
 
 function CreatePostForm({ onDone, initialMedicineId }) {
+  const { t } = useLang();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [title, setTitle] = useState('');
@@ -133,7 +135,7 @@ function CreatePostForm({ onDone, initialMedicineId }) {
       if (medicineId) body.medicineId = medicineId;
       if (priceReportId.trim()) body.priceReportId = Number(priceReportId.trim());
       const r = await api.post('/posts', body);
-      showToast('Publication créée.', 'success');
+      showToast(t('postCreatedToast'), 'success');
       onDone?.();
       navigate(`/publications/${r.id}`);
     } catch (err) { setError(err.message); }
@@ -142,28 +144,28 @@ function CreatePostForm({ onDone, initialMedicineId }) {
 
   return (
     <form className="card mb" onSubmit={submit}>
-      <h3>Nouvelle publication</h3>
-      <label>Titre *</label>
+      <h3>{t('newPostBtn')}</h3>
+      <label>{t('titleRequiredLbl')}</label>
       <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} required />
-      <label>Type</label>
+      <label>{t('typeLbl')}</label>
       <select value={type} onChange={(e) => setType(e.target.value)}>
-        <option value="DISCUSSION">Discussion</option>
-        <option value="QUESTION">Question</option>
-        <option value="ALERT">Alerte prix</option>
-        <option value="PRICE_REPORT">Liée à un relevé</option>
+        <option value="DISCUSSION">{t('optDiscussion')}</option>
+        <option value="QUESTION">{t('optQuestion')}</option>
+        <option value="ALERT">{t('optPriceAlert')}</option>
+        <option value="PRICE_REPORT">{t('optLinkedReport')}</option>
       </select>
-      <MedicinePicker value={medicineId} onChange={setMedicineId} label="Médicament lié (facultatif)" />
+      <MedicinePicker value={medicineId} onChange={setMedicineId} label={t('linkedMedicineOptional')} />
       {type === 'PRICE_REPORT' && (
         <>
-          <label>ID du relevé de prix (facultatif)</label>
+          <label>{t('priceReportIdLbl')}</label>
           <input type="number" value={priceReportId} onChange={(e) => setPriceReportId(e.target.value)} placeholder="Ex. 12" />
         </>
       )}
-      <label>Contenu *</label>
+      <label>{t('contentRequiredLbl')}</label>
       <textarea value={content} onChange={(e) => setContent(e.target.value)} maxLength={8000} required />
-      <p className="help">Pas de diagnostic, prescription ni recommandation médicale personnalisée.</p>
+      <p className="help">{t('noMedicalAdviceHelp')}</p>
       {error && <div className="error-text">{error}</div>}
-      <button className="btn primary mt" disabled={busy}>{busy ? 'Publication…' : 'Publier'}</button>
+      <button className="btn primary mt" disabled={busy}>{busy ? t('publishingWord') : t('publishBtn')}</button>
     </form>
   );
 }

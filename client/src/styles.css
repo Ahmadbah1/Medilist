@@ -516,3 +516,8 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
   .modal { max-height: 92dvh; }
   .toast { bottom: calc(88px + env(safe-area-inset-bottom)); }
 }
+
+/* --- Partage (WhatsApp, copie de lien, partage natif) --- */
+.share-row { display: inline-flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.share-whatsapp { background: linear-gradient(180deg, #2bd46b, #1da851); border-color: #1da851; color: #fff; box-shadow: 0 3px 8px rgba(29, 168, 81, 0.35); }
+.share-whatsapp:hover { background: linear-gradient(180deg, #1da851, #178a43); color: #fff; }

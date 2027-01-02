@@ -1,23 +1,31 @@
-// Routes MediList
+// Routes MediList — pages chargées à la demande (lazy) : le premier affichage
+// ne télécharge que l'en-tête et la page courante, pas les 520 Ko complets.
+import { lazy, Suspense } from 'react';
 import { Routes, Route, Link } from 'react-router-dom';
-import Home from './pages/Home.jsx';
-import Search from './pages/Search.jsx';
-import MedicineDetail from './pages/MedicineDetail.jsx';
-import Pharmacies from './pages/Pharmacies.jsx';
-import PharmacyDetail from './pages/PharmacyDetail.jsx';
-import MapPage from './pages/MapPage.jsx';
-import PublishPrice from './pages/PublishPrice.jsx';
-import PriceDetail from './pages/PriceDetail.jsx';
-import Community from './pages/Community.jsx';
-import PostDetail from './pages/PostDetail.jsx';
-import { Login, Register, ForgotPassword, ResetPassword, VerifyEmail } from './pages/Auth.jsx';
-import Profile, { PublicProfile } from './pages/Profile.jsx';
-import Notifications from './pages/Notifications.jsx';
-import PharmacySpace from './pages/PharmacySpace.jsx';
-import Moderation from './pages/Moderation.jsx';
-import Admin from './pages/Admin.jsx';
-import Conditions from './pages/Conditions.jsx';
-import { EmptyState } from './components/ui.jsx';
+import { EmptyState, Loading } from './components/ui.jsx';
+
+const Home = lazy(() => import('./pages/Home.jsx'));
+const Search = lazy(() => import('./pages/Search.jsx'));
+const MedicineDetail = lazy(() => import('./pages/MedicineDetail.jsx'));
+const Pharmacies = lazy(() => import('./pages/Pharmacies.jsx'));
+const PharmacyDetail = lazy(() => import('./pages/PharmacyDetail.jsx'));
+const MapPage = lazy(() => import('./pages/MapPage.jsx'));
+const PublishPrice = lazy(() => import('./pages/PublishPrice.jsx'));
+const PriceDetail = lazy(() => import('./pages/PriceDetail.jsx'));
+const Community = lazy(() => import('./pages/Community.jsx'));
+const PostDetail = lazy(() => import('./pages/PostDetail.jsx'));
+const Login = lazy(() => import('./pages/Auth.jsx').then((m) => ({ default: m.Login })));
+const Register = lazy(() => import('./pages/Auth.jsx').then((m) => ({ default: m.Register })));
+const ForgotPassword = lazy(() => import('./pages/Auth.jsx').then((m) => ({ default: m.ForgotPassword })));
+const ResetPassword = lazy(() => import('./pages/Auth.jsx').then((m) => ({ default: m.ResetPassword })));
+const VerifyEmail = lazy(() => import('./pages/Auth.jsx').then((m) => ({ default: m.VerifyEmail })));
+const Profile = lazy(() => import('./pages/Profile.jsx'));
+const PublicProfile = lazy(() => import('./pages/Profile.jsx').then((m) => ({ default: m.PublicProfile })));
+const Notifications = lazy(() => import('./pages/Notifications.jsx'));
+const PharmacySpace = lazy(() => import('./pages/PharmacySpace.jsx'));
+const Moderation = lazy(() => import('./pages/Moderation.jsx'));
+const Admin = lazy(() => import('./pages/Admin.jsx'));
+const Conditions = lazy(() => import('./pages/Conditions.jsx'));
 
 function NotFound() {
   return (
@@ -32,31 +40,33 @@ function NotFound() {
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/" element={<Home />} />
-      <Route path="/rechercher" element={<Search />} />
-      <Route path="/medicaments/:id" element={<MedicineDetail />} />
-      <Route path="/pharmacies" element={<Pharmacies />} />
-      <Route path="/pharmacies/:id" element={<PharmacyDetail />} />
-      <Route path="/carte" element={<MapPage />} />
-      <Route path="/publier" element={<PublishPrice />} />
-      <Route path="/prix/:id" element={<PriceDetail />} />
-      <Route path="/communaute" element={<Community />} />
-      <Route path="/communaute/nouveau" element={<Community />} />
-      <Route path="/publications/:id" element={<PostDetail />} />
-      <Route path="/connexion" element={<Login />} />
-      <Route path="/inscription" element={<Register />} />
-      <Route path="/mot-de-passe-oublie" element={<ForgotPassword />} />
-      <Route path="/reinitialiser" element={<ResetPassword />} />
-      <Route path="/verifier-email" element={<VerifyEmail />} />
-      <Route path="/conditions" element={<Conditions />} />
-      <Route path="/profil" element={<Profile />} />
-      <Route path="/utilisateurs/:id" element={<PublicProfile />} />
-      <Route path="/notifications" element={<Notifications />} />
-      <Route path="/espace-pharmacie" element={<PharmacySpace />} />
-      <Route path="/moderation" element={<Moderation />} />
-      <Route path="/admin" element={<Admin />} />
-      <Route path="*" element={<NotFound />} />
-    </Routes>
+    <Suspense fallback={<div className="container"><Loading /></div>}>
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/rechercher" element={<Search />} />
+        <Route path="/medicaments/:id" element={<MedicineDetail />} />
+        <Route path="/pharmacies" element={<Pharmacies />} />
+        <Route path="/pharmacies/:id" element={<PharmacyDetail />} />
+        <Route path="/carte" element={<MapPage />} />
+        <Route path="/publier" element={<PublishPrice />} />
+        <Route path="/prix/:id" element={<PriceDetail />} />
+        <Route path="/communaute" element={<Community />} />
+        <Route path="/communaute/nouveau" element={<Community />} />
+        <Route path="/publications/:id" element={<PostDetail />} />
+        <Route path="/connexion" element={<Login />} />
+        <Route path="/inscription" element={<Register />} />
+        <Route path="/mot-de-passe-oublie" element={<ForgotPassword />} />
+        <Route path="/reinitialiser" element={<ResetPassword />} />
+        <Route path="/verifier-email" element={<VerifyEmail />} />
+        <Route path="/conditions" element={<Conditions />} />
+        <Route path="/profil" element={<Profile />} />
+        <Route path="/utilisateurs/:id" element={<PublicProfile />} />
+        <Route path="/notifications" element={<Notifications />} />
+        <Route path="/espace-pharmacie" element={<PharmacySpace />} />
+        <Route path="/moderation" element={<Moderation />} />
+        <Route path="/admin" element={<Admin />} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </Suspense>
   );
 }

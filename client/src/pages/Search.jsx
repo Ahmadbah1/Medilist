@@ -5,8 +5,10 @@ import { api, formatPrice, formatNumber } from '../api.js';
 import { useAsync } from '../hooks.js';
 import { Loading, EmptyState, Pagination, DemoBadge } from '../components/ui.jsx';
 import { medicineTitle } from '../components/fields.jsx';
+import { useLang } from '../i18n.jsx';
 
 export default function Search() {
+  const { t, lang } = useLang();
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState(params.get('q') || '');
   const [page, setPage] = useState(1);
@@ -34,24 +36,24 @@ export default function Search() {
   return (
     <div className="container">
       <div className="page-head">
-        <div className="breadcrumb"><Link to="/">Accueil</Link> › Recherche</div>
-        <h1>Rechercher un médicament</h1>
-        <p className="muted">Nom commercial, principe actif, alias, dosage, forme ou conditionnement. Recherche insensible à la casse et aux accents, partielle et paginée. Deux conditionnements différents sont des produits différents.</p>
+        <div className="breadcrumb"><Link to="/">{t('home')}</Link> › {t('searchAria')}</div>
+        <h1>{t('searchPageTitle')}</h1>
+        <p className="muted">{t('searchPageIntro')}</p>
       </div>
 
       <form className="card mb" onSubmit={submit} role="search">
         <div style={{ display: 'flex', gap: 8 }}>
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Quel médicament recherchez-vous ?" aria-label="Recherche" />
-          <button className="btn primary" type="submit">RECHERCHER</button>
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('searchMedicine')} aria-label={t('searchAria')} />
+          <button className="btn primary" type="submit">{t('search')}</button>
         </div>
       </form>
 
       {loading ? <Loading /> : (
         <>
-          <p className="muted">{formatNumber(total)} médicament(s) — page {page}</p>
+          <p className="muted">{formatNumber(total)} {lang === 'en' ? 'medicine(s)' : 'médicament(s)'} — page {page}</p>
           {medicines.length === 0 ? (
-            <EmptyState title="Aucun médicament trouvé">
-              Essayez le principe actif (ex. paracétamol) ou un alias. Vous pouvez aussi <Link to="/publier">partager un prix</Link> si le médicament est référencé.
+            <EmptyState title={t('noMedicineFound')}>
+              {t('noMedicineFoundText1')} <Link to="/publier">{t('sharePriceInline')}</Link> {t('noMedicineFoundText2')}
             </EmptyState>
           ) : medicines.map((m) => (
             <Link key={m.id} to={`/medicaments/${m.id}`} className="card" style={{ display: 'block', color: 'inherit' }}>
@@ -59,9 +61,9 @@ export default function Search() {
               {m.isDemo === 1 && <span className="ml"> <DemoBadge /></span>}
               <div className="meta mt">
                 <span className="m">💊 {m.activeIngredient || '—'}</span>
-                {m.isGeneric === 1 && <span className="badge green">Générique</span>}
-                <span className="m">{formatNumber(m.reportCount)} relevé(s)</span>
-                {m.minPrice != null && <span className="m">À partir de <span className="price-value" style={{ fontSize: '1rem' }}>{formatPrice(m.minPrice)}</span></span>}
+                {m.isGeneric === 1 && <span className="badge green">{t('genericBadge')}</span>}
+                <span className="m">{formatNumber(m.reportCount)} {t('reportsWord')}</span>
+                {m.minPrice != null && <span className="m">{t('fromPrice')} <span className="price-value" style={{ fontSize: '1rem' }}>{formatPrice(m.minPrice)}</span></span>}
               </div>
             </Link>
           ))}
@@ -69,22 +71,22 @@ export default function Search() {
 
           {(global.posts?.length > 0 || global.pharmacies?.length > 0 || global.users?.length > 0) && (
             <section className="section">
-              <h2>Autres résultats</h2>
+              <h2>{t('otherResults')}</h2>
               {global.pharmacies?.length > 0 && (
                 <div className="card">
-                  <strong>Pharmacies</strong>
+                  <strong>{t('pharmaciesTitle')}</strong>
                   {global.pharmacies.map((p) => <div key={p.id} className="notif-item">🏪 <Link to={`/pharmacies/${p.id}`}>{p.name}</Link></div>)}
                 </div>
               )}
               {global.posts?.length > 0 && (
                 <div className="card">
-                  <strong>Publications</strong>
+                  <strong>{t('postsLbl')}</strong>
                   {global.posts.map((p) => <div key={p.id} className="notif-item">💬 <Link to={`/publications/${p.id}`}>{p.title}</Link></div>)}
                 </div>
               )}
               {global.users?.length > 0 && (
                 <div className="card">
-                  <strong>Utilisateurs</strong>
+                  <strong>{t('usersLbl')}</strong>
                   {global.users.map((u) => <div key={u.id} className="notif-item">👤 <Link to={`/utilisateurs/${u.id}`}>{u.username}</Link></div>)}
                 </div>
               )}

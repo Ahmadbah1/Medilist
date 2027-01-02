@@ -8,8 +8,12 @@ import { Loading, EmptyState, VerifiedBadge, DemoBadge } from '../components/ui.
 import PriceCard from '../components/PriceCard.jsx';
 import ReportModal from '../components/ReportModal.jsx';
 import { medicineTitle } from '../components/fields.jsx';
+import PharmacyMap from '../components/PharmacyMap.jsx';
+import ShareButtons from '../components/share.jsx';
+import { useLang } from '../i18n.jsx';
 
 function ClaimWidget({ pharmacyId }) {
+  const { t, lang } = useLang();
   const { user } = useAuth();
   const { showToast } = useToast();
   const [tick, setTick] = useState(0);
@@ -27,9 +31,9 @@ function ClaimWidget({ pharmacyId }) {
       await api.post(`/pharmacies/${pharmacyId}/claims`, { message: message.trim() || undefined });
       setMessage('');
       setTick((t) => t + 1);
-      showToast('Revendication envoyée. Un administrateur va l’examiner.', 'success');
+      showToast(t('claimSentToast'), 'success');
     } catch (err) {
-      showToast(err.message || 'Envoi impossible.', 'error');
+      showToast(err.message || t('sendImpossible'), 'error');
     } finally {
       setBusy(false);
     }
@@ -39,7 +43,7 @@ function ClaimWidget({ pharmacyId }) {
     try {
       await api.del(`/pharmacies/${pharmacyId}/my-claim`);
       setTick((t) => t + 1);
-      showToast('Revendication retirée.', 'info');
+      showToast(t('claimWithdrawnToast'), 'info');
     } catch (err) {
       showToast(err.message || 'Action impossible.', 'error');
     }
@@ -48,9 +52,9 @@ function ClaimWidget({ pharmacyId }) {
   if (!user) {
     return (
       <div className="card">
-        <p><strong>🏪 Vous êtes le responsable de cette pharmacie ?</strong></p>
-        <p className="muted mt">Connectez-vous puis revendiquez cette fiche : vous pourrez publier vos prix, vos photos et vos horaires. Un administrateur vérifie chaque demande.</p>
-        <div className="mt"><Link className="btn outline small" to="/connexion">Se connecter pour revendiquer</Link></div>
+        <p><strong>{t('claimIntroTitle')}</strong></p>
+        <p className="muted mt">{t('claimLoginText')}</p>
+        <div className="mt"><Link className="btn outline small" to="/connexion">{t('signInToClaim')}</Link></div>
       </div>
     );
   }
@@ -59,38 +63,38 @@ function ClaimWidget({ pharmacyId }) {
   if (canManage) {
     return (
       <div className="card">
-        <p><strong>🏪 Vous gérez cette pharmacie.</strong></p>
-        <p className="muted mt">Publiez vos prix, vos photos et vos horaires depuis l’espace pharmacie.</p>
-        <div className="mt"><Link className="btn primary small" to="/espace-pharmacie">Ouvrir l’espace pharmacie</Link></div>
+        <p><strong>{t('youManagePharmacy')}</strong></p>
+        <p className="muted mt">{t('managePharmacyText')}</p>
+        <div className="mt"><Link className="btn primary small" to="/espace-pharmacie">{t('openPharmacySpace')}</Link></div>
       </div>
     );
   }
   if (claim?.status === 'PENDING') {
     return (
       <div className="card">
-        <p><strong>⏳ Revendication en cours d’examen</strong></p>
-        <p className="muted mt">Envoyée le {new Date(claim.createdAt.replace(' ', 'T')).toLocaleDateString('fr-FR')}. Un administrateur vérifie chaque demande — vous serez notifié de la décision.</p>
-        <div className="mt"><button type="button" className="btn ghost small" onClick={cancelClaim}>Retirer ma revendication</button></div>
+        <p><strong>{t('claimPendingTitle')}</strong></p>
+        <p className="muted mt">{t('claimPendingText1')} {new Date(claim.createdAt.replace(' ', 'T')).toLocaleDateString(lang === 'en' ? 'en-GB' : 'fr-FR')}{t('claimPendingText2')}</p>
+        <div className="mt"><button type="button" className="btn ghost small" onClick={cancelClaim}>{t('withdrawClaimBtn')}</button></div>
       </div>
     );
   }
   return (
     <div className="card">
-      <p><strong>🏪 Vous êtes le responsable de cette pharmacie ?</strong></p>
-      <p className="muted mt">Revendiquez cette fiche pour publier vos prix, vos photos et vos horaires. Un administrateur vérifie chaque demande.</p>
+      <p><strong>{t('claimIntroTitle')}</strong></p>
+      <p className="muted mt">{t('claimText')}</p>
       {claim?.status === 'REJECTED' && (
-        <p className="error-text">Votre précédente demande a été refusée{claim.reviewNote ? ` : ${claim.reviewNote}` : ''}. Vous pouvez en présenter une nouvelle avec davantage d’informations.</p>
+        <p className="error-text">{t('claimRejectedPrefix')}{claim.reviewNote ? ` : ${claim.reviewNote}` : ''}. {lang === 'en' ? 'You may submit a new one with more information.' : 'Vous pouvez en présenter une nouvelle avec davantage d’informations.'}</p>
       )}
       <form onSubmit={submitClaim}>
-        <label htmlFor="claim-message">Présentez-vous (fonction, justificatif disponible…)</label>
+        <label htmlFor="claim-message">{t('presentYourselfLbl')}</label>
         <textarea
           id="claim-message"
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          placeholder="Ex. : Je suis le pharmacien titulaire de cette officine ; registre de commerce et pièce d’identité disponibles sur demande."
+          placeholder={t('claimPlaceholder')}
         />
         <div className="mt">
-          <button type="submit" className="btn primary small" disabled={busy}>{busy ? 'Envoi…' : 'Envoyer ma revendication'}</button>
+          <button type="submit" className="btn primary small" disabled={busy}>{busy ? t('sendingWord') : t('sendClaimBtn')}</button>
         </div>
       </form>
     </div>
@@ -98,6 +102,7 @@ function ClaimWidget({ pharmacyId }) {
 }
 
 export default function PharmacyDetail() {
+  const { t, lang } = useLang();
   const { id } = useParams();
   const navigate = useNavigate();
   const { user, pharmacy: myPharmacy } = useAuth();
@@ -112,15 +117,15 @@ export default function PharmacyDetail() {
   }, [id, coords, tick]);
 
   function locate() {
-    if (!navigator.geolocation) { showToast('Géolocalisation non disponible sur cet appareil.'); return; }
+    if (!navigator.geolocation) { showToast(t('geoUnavailableToast')); return; }
     navigator.geolocation.getCurrentPosition(
-      (pos) => { setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude }); showToast('Position utilisée uniquement pour calculer la distance affichée.'); },
-      () => showToast('Position refusée : nous affichons la ville et le quartier.')
+      (pos) => { setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude }); showToast(t('geoUsedToast')); },
+      () => showToast(t('geoRefusedToast'))
     );
   }
 
   if (loading && !data) return <div className="container"><Loading /></div>;
-  if (!data?.pharmacy) return <div className="container"><EmptyState title="Pharmacie introuvable" /></div>;
+  if (!data?.pharmacy) return <div className="container"><EmptyState title={t('pharmacyNotFound')} /></div>;
 
   const p = data.pharmacy;
   const isMine = myPharmacy && Number(myPharmacy.pharmacyId) === Number(id);
@@ -140,56 +145,55 @@ export default function PharmacyDetail() {
   return (
     <div className="container">
       <div className="page-head">
-        <div className="breadcrumb"><Link to="/pharmacies">Pharmacies</Link> › {p.name}</div>
+        <div className="breadcrumb"><Link to="/pharmacies">{t('pharmaciesTitle')}</Link> › {p.name}</div>
         <h1>🏪 {p.name}</h1>
         <div className="meta">
           <VerifiedBadge status={p.verificationStatus} />
           {p.isDemo === 1 && <DemoBadge />}
         </div>
-        <p className="muted mt">
-          Une pharmacie vérifiée ne garantit pas la fraîcheur d'un prix : vérifiez la date et le Trust Score de chaque relevé.
-        </p>
+        <p className="muted mt">{t('verifiedNoFreshness')}</p>
       </div>
 
       <div className="card">
         <div className="meta" style={{ fontSize: '.92rem' }}>
           <span className="m">📍 {data.neighborhood ? `${data.neighborhood.name} · ` : ''}{data.city?.name || ''}{data.region ? ` · ${data.region.name}` : ''}</span>
-          {data.distance != null && <span className="m">À environ {Number(data.distance).toFixed(1).replace('.', ',')} km</span>}
-          {p.address && <span className="m">Adresse : {p.address}</span>}
-          {p.phone && <span className="m">Téléphone : {p.phone}</span>}
-          {p.openingHours && <span className="m">🕐 Horaires : {p.openingHours}</span>}
+          {data.distance != null && <span className="m">{t('aboutKm')} {Number(data.distance).toFixed(1).replace('.', lang === 'en' ? '.' : ',')} km</span>}
+          {p.address && <span className="m">{t('addressLbl')} : {p.address}</span>}
+          {p.phone && <span className="m">{t('phoneLbl')} : {p.phone}</span>}
+          {p.openingHours && <span className="m">{t('hoursLbl')} : {p.openingHours}</span>}
         </div>
         {p.openingHoursSpecial && (
-          <p className="mt" style={{ marginBottom: 0 }}>🎉 <strong>Jours fériés & horaires spéciaux :</strong> {p.openingHoursSpecial}</p>
+          <p className="mt" style={{ marginBottom: 0 }}><strong>{t('holidaysSpecialLbl')}</strong> {p.openingHoursSpecial}</p>
         )}
         {p.description && <p className="mt">{p.description}</p>}
         <div className="meta mt">
-          <span className="m">{formatNumber(data.stats?.n || 0)} relevés actifs</span>
-          <span className="m">{formatNumber(prices.length)} prix affichés</span>
+          <span className="m">{formatNumber(data.stats?.n || 0)} {t('activeReportsCountSuffix')}</span>
+          <span className="m">{formatNumber(prices.length)} {t('displayedPricesSuffix')}</span>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-          <button className="btn outline small" onClick={locate}>📍 Distance depuis ma position (facultatif)</button>
-          <a className="btn outline small" href={directionsUrl} target="_blank" rel="noreferrer">🧭 Itinéraire</a>
-          <Link className="btn primary small" to={`/publier?pharmacyId=${id}`}>+ Partager un prix ici</Link>
-          {isMine && <Link className="btn ghost small" to="/espace-pharmacie">Gérer ma fiche</Link>}
-          <button className="btn ghost small" onClick={() => setShowReport(true)}>⚠ Signaler</button>
-          <button className="btn ghost small" onClick={() => navigate('/pharmacies')}>← Retour à l'annuaire</button>
+          <button className="btn outline small" onClick={locate}>{t('distanceFromMeBtn')}</button>
+          <a className="btn outline small" href={directionsUrl} target="_blank" rel="noreferrer">{t('directionsBtn')}</a>
+          <Link className="btn primary small" to={`/publier?pharmacyId=${id}`}>{t('sharePriceHereBtn')}</Link>
+          {isMine && <Link className="btn ghost small" to="/espace-pharmacie">{t('manageListingBtn')}</Link>}
+          <button className="btn ghost small" onClick={() => setShowReport(true)}>{t('reportBtn')}</button>
+          <button className="btn ghost small" onClick={() => navigate('/pharmacies')}>{t('backToDirectoryBtn')}</button>
         </div>
+        <div className="mt"><ShareButtons text={`🏪 ${p.name}${data.city?.name ? ` — ${data.city.name}` : ''} | MediList`} /></div>
       </div>
 
       {(data.photos || []).length > 0 && (
         <section className="section">
-          <h2>📸 Photos de la pharmacie</h2>
+          <h2>{t('pharmacyPhotosTitle')}</h2>
           <div className="pharmacy-gallery">
             {(data.photos || []).map((ph) => (
               <figure key={ph.id}>
                 <a href={ph.url} target="_blank" rel="noreferrer">
-                  <img src={ph.url} alt={ph.caption || 'Photo de la pharmacie'} loading="lazy" />
+                  <img src={ph.url} alt={ph.caption || t('pharmacyPhotoAlt')} loading="lazy" />
                 </a>
                 <figcaption>
-                  {ph.type === 'FRONT' ? '🏪 Devanture' : ph.type === 'INTERIOR' ? '🧴 Intérieur' : '📷 Photo'}
+                  {ph.type === 'FRONT' ? t('photoFrontLbl') : ph.type === 'INTERIOR' ? t('photoInteriorLbl') : t('photoGenericLbl')}
                   {ph.caption ? ` — ${ph.caption}` : ''}
-                  {ph.source === 'url' ? ' · source : web (Google Maps)' : ''}
+                  {ph.source === 'url' ? ` · ${t('webSourceLbl')}` : ''}
                 </figcaption>
               </figure>
             ))}
@@ -198,7 +202,7 @@ export default function PharmacyDetail() {
       )}
 
       <section className="section">
-        <h2>🗺️ Localisation</h2>
+        <h2>{t('locationSectionTitle')}</h2>
         {p.latitude != null && p.longitude != null ? (
           <>
             <PharmacyMap
@@ -207,42 +211,40 @@ export default function PharmacyDetail() {
               height="340px"
               onOpenPharmacy={(pid) => navigate(`/pharmacies/${pid}`)}
             />
-            <p className="help mt">Position de la pharmacie sur la carte. Utilisez le bouton « Itinéraire » ci-dessus pour vous y rendre — avec les coordonnées GPS, le trajet part de votre position si vous l'avez autorisée.</p>
+            <p className="help mt">{t('mapPositionHelp')}</p>
           </>
         ) : (
-          <EmptyState title="Position GPS non renseignée">
-            Cette pharmacie n'a pas encore de coordonnées connues : elle n'apparaît donc pas sur la carte. Le bouton « Itinéraire » ci-dessus utilise son adresse.
-          </EmptyState>
+          <EmptyState title={t('gpsNotSetTitle')}>{t('gpsNotSetText')}</EmptyState>
         )}
       </section>
 
       <section className="section">
-        <h2>📱 QR code de la fiche</h2>
+        <h2>{t('qrSectionTitle')}</h2>
         <div className="card qr-card">
-          <img src={`/api/pharmacies/${id}/qr.png`} alt={`QR code vers la fiche ${p.name}`} width="150" height="150" />
+          <img src={`/api/pharmacies/${id}/qr.png`} alt={`${t('qrAltPrefix')} ${p.name}`} width="150" height="150" />
           <div>
-            <p><strong>À imprimer et afficher en officine.</strong> En scannant ce code, vos clients ouvrent directement la fiche publique de la pharmacie et comparent les prix relevés par la communauté.</p>
-            <a className="btn outline small" href={`/api/pharmacies/${id}/qr.png`} download={`pharmacie-${id}-qr.png`}>⬇ Télécharger le QR code (PNG)</a>
+            <p><strong>{t('qrPrintBold')}</strong> {t('qrText')}</p>
+            <a className="btn outline small" href={`/api/pharmacies/${id}/qr.png`} download={`pharmacie-${id}-qr.png`}>{t('qrDownloadBtn')}</a>
           </div>
         </div>
       </section>
 
       <section className="section">
-        <h2>Gestion de la pharmacie</h2>
+        <h2>{t('managePharmacySectionTitle')}</h2>
         <ClaimWidget pharmacyId={id} />
       </section>
 
       <section className="section">
-        <h2>Prix associés à cette pharmacie</h2>
-        <p className="help">Classement par défaut : prix croissant pour chaque médicament. Le Trust Score ne modifie pas cet ordre.</p>
+        <h2>{t('pricesOfPharmacyTitle')}</h2>
+        <p className="help">{t('pricesOfPharmacyHelp')}</p>
         {prices.length === 0 ? (
-          <EmptyState title="Aucun prix publié">Aucun relevé actif pour cette pharmacie pour le moment.</EmptyState>
+          <EmptyState title={t('noPublishedPriceTitle')}>{t('noPublishedPriceText')}</EmptyState>
         ) : (
           <div className="grid">
             {prices.map((r) => (
               <div key={r.id}>
                 <div className="help" style={{ marginBottom: 4 }}>
-                  💊 <Link to={`/medicaments/${r.medicineId}`}>{r.medicineName || medicineTitle({ commercialName: 'Médicament', dosage: r.dosage })}</Link>
+                  💊 <Link to={`/medicaments/${r.medicineId}`}>{r.medicineName || medicineTitle({ commercialName: t('medicineLbl'), dosage: r.dosage })}</Link>
                 </div>
                 <PriceCard report={r} onChanged={() => setTick((t) => t + 1)} />
               </div>

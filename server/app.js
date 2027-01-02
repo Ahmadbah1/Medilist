@@ -33,6 +33,7 @@ import moderationRoutes from './routes/moderation.js';
 import adminRoutes from './routes/admin.js';
 import pushRoutes from './routes/push.js';
 import { pushConfigured, pushPublicKey } from './push.js';
+import { seoMiddleware } from './seo.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const CLIENT_DIST = join(__dirname, '..', 'client', 'dist');
@@ -115,6 +116,9 @@ app.use('/api/moderation', moderationRoutes);
 app.use('/api/admin', adminRoutes);
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Route API introuvable' }));
+
+// Aperçus sociaux injectés pour les crawlers (WhatsApp/Facebook) sur les fiches
+app.use(seoMiddleware);
 
 // --- Frontend (SPA) ---------------------------------------------------------
 if (existsSync(CLIENT_DIST)) {

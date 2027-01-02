@@ -1,5 +1,5 @@
 // Notifications push (PWA) : état, activation et désactivation sur cet appareil.
-import { api } from './api.js';
+import { api, currentLang } from './api.js';
 
 export function pushSupported() {
   return (
@@ -46,14 +46,14 @@ export async function getPushState() {
 export async function subscribePush() {
   const state = await getPushState();
   if (!state.configured || !state.publicKey) {
-    throw new Error('Les notifications push ne sont pas encore activées sur le serveur.');
+    throw new Error(currentLang() === 'en' ? 'Push notifications are not yet enabled on the server.' : 'Les notifications push ne sont pas encore activées sur le serveur.');
   }
   const permission = await Notification.requestPermission();
   if (permission === 'denied') {
-    throw new Error('Notifications bloquées dans le navigateur. Autorisez-les dans les réglages du site, puis réessayez.');
+    throw new Error(currentLang() === 'en' ? 'Notifications blocked in the browser. Allow them in the site settings, then try again.' : 'Notifications bloquées dans le navigateur. Autorisez-les dans les réglages du site, puis réessayez.');
   }
   if (permission !== 'granted') {
-    throw new Error('Autorisation non accordée.');
+    throw new Error(currentLang() === 'en' ? 'Permission not granted.' : 'Autorisation non accordée.');
   }
   let reg = await navigator.serviceWorker.getRegistration();
   if (!reg) reg = await navigator.serviceWorker.register('/sw.js');

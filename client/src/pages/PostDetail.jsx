@@ -6,8 +6,10 @@ import { useAuth, useToast } from '../AuthContext.jsx';
 import { useAsync } from '../hooks.js';
 import { Loading, EmptyState, Avatar, RoleBadge, ContributorBadge } from '../components/ui.jsx';
 import ReportModal from '../components/ReportModal.jsx';
+import { useLang } from '../i18n.jsx';
 
 export default function PostDetail() {
+  const { t } = useLang();
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -50,20 +52,20 @@ export default function PostDetail() {
   }
 
   async function deletePost() {
-    if (!confirm('Supprimer cette publication ?')) return;
-    try { await api.del(`/posts/${id}`); showToast('Publication supprimée.'); navigate('/communaute'); }
+    if (!confirm(t('deletePostConfirm'))) return;
+    try { await api.del(`/posts/${id}`); showToast(t('postDeletedToast')); navigate('/communaute'); }
     catch (e) { showToast(e.message, 'error'); }
   }
 
   if (loading && !data) return <div className="container"><Loading /></div>;
-  if (!post) return <div className="container"><EmptyState title="Publication introuvable" /></div>;
+  if (!post) return <div className="container"><EmptyState title={t('postNotFoundTitle')} /></div>;
 
   const isMine = user && user.id === post.authorId;
 
   return (
     <div className="container">
       <div className="page-head">
-        <div className="breadcrumb"><Link to="/communaute">Communauté</Link> › {post.type}</div>
+        <div className="breadcrumb"><Link to="/communaute">{t('community')}</Link> › {post.type}</div>
       </div>
 
       <article className="card">
@@ -80,31 +82,31 @@ export default function PostDetail() {
               <span className="m">{timeAgo(post.createdAt)}</span>
               <span className="badge">{post.type}</span>
               {post.medicine && <span className="m">💊 <Link to={`/medicaments/${post.medicine.id}`}>{post.medicine.commercialName}</Link></span>}
-              {post.priceReportId && <span className="m"><Link to={`/prix/${post.priceReportId}`}>Voir le relevé de prix lié</Link></span>}
+              {post.priceReportId && <span className="m"><Link to={`/prix/${post.priceReportId}`}>{t('viewLinkedReport')}</Link></span>}
             </div>
             <p style={{ whiteSpace: 'pre-wrap', marginTop: 12 }}>{post.content}</p>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-              <button className="btn ghost small" onClick={save}>{post.saved ? '🔖 Enregistré' : '🔖 Sauvegarder'}</button>
-              <button className="btn ghost small" onClick={() => setShowReport(true)}>⚠ Signaler</button>
-              {isMine && <button className="btn danger small" onClick={deletePost}>Supprimer</button>}
+              <button className="btn ghost small" onClick={save}>{post.saved ? t('savedBtn') : t('saveBtn')}</button>
+              <button className="btn ghost small" onClick={() => setShowReport(true)}>{t('reportBtn')}</button>
+              {isMine && <button className="btn danger small" onClick={deletePost}>{t('deleteBtn')}</button>}
             </div>
           </div>
         </div>
       </article>
 
       <section className="section">
-        <h2>Commentaires ({comments.length})</h2>
+        <h2>{t('commentsTitle')} ({comments.length})</h2>
         {user ? (
           <div className="card mb">
-            <label>Ajouter un commentaire</label>
-            <textarea value={newComment} onChange={(e) => setNewComment(e.target.value)} placeholder="Votre commentaire…" maxLength={3000} />
-            <button className="btn primary small mt" onClick={() => submitComment(null, newComment)}>Commenter</button>
+            <label>{t('addCommentLbl')}</label>
+            <textarea value={newComment} onChange={(e) => setNewComment(e.target.value)} placeholder={t('commentPlaceholder')} maxLength={3000} />
+            <button className="btn primary small mt" onClick={() => submitComment(null, newComment)}>{t('commentBtn')}</button>
           </div>
         ) : (
-          <div className="card mb center"><Link to="/connexion">Connectez-vous pour commenter</Link></div>
+          <div className="card mb center"><Link to="/connexion">{t('signInToComment')}</Link></div>
         )}
 
-        {comments.length === 0 ? <EmptyState title="Aucun commentaire">Soyez le premier à réagir.</EmptyState> : (
+        {comments.length === 0 ? <EmptyState title={t('noCommentsTitle')}>{t('noCommentsText')}</EmptyState> : (
           <CommentTree comments={comments} user={user} replyTo={replyTo} setReplyTo={setReplyTo} replyText={replyText} setReplyText={setReplyText}
             onSubmit={(parentId, text) => submitComment(parentId, text)} onChanged={() => setTick((t) => t + 1)} showToast={showToast} navigate={navigate} />
         )}
@@ -116,6 +118,7 @@ export default function PostDetail() {
 }
 
 function CommentTree({ comments, user, replyTo, setReplyTo, replyText, setReplyText, onSubmit, onChanged, showToast, navigate }) {
+  const { t } = useLang();
   return comments.map((c) => (
     <div key={c.id} className="comment">
       <div className="meta">
@@ -128,24 +131,24 @@ function CommentTree({ comments, user, replyTo, setReplyTo, replyText, setReplyT
         <button className="btn ghost small" onClick={async () => {
           if (!user) { navigate('/connexion'); return; }
           try { await api.post(`/comments/${c.id}/vote`, { type: 'UPVOTE' }); onChanged?.(); } catch (e) { showToast(e.message, 'error'); }
-        }}>▲ Utile</button>
+        }}>{t('helpfulBtn')}</button>
         <button className="btn ghost small" onClick={async () => {
           if (!user) { navigate('/connexion'); return; }
           try { await api.post(`/comments/${c.id}/vote`, { type: 'DOWNVOTE' }); onChanged?.(); } catch (e) { showToast(e.message, 'error'); }
         }}>▼</button>
-        {user && <button className="btn ghost small" onClick={() => setReplyTo(replyTo === c.id ? null : c.id)}>Répondre</button>}
+        {user && <button className="btn ghost small" onClick={() => setReplyTo(replyTo === c.id ? null : c.id)}>{t('replyBtn')}</button>}
         {user && user.id === c.authorId && (
           <button className="btn ghost small" onClick={async () => {
-            if (!confirm('Supprimer ce commentaire ?')) return;
+            if (!confirm(t('deleteCommentConfirm'))) return;
             try { await api.del(`/comments/${c.id}`); onChanged?.(); } catch (e) { showToast(e.message, 'error'); }
-          }}>Supprimer</button>
+          }}>{t('deleteBtn')}</button>
         )}
       </div>
       {replyTo === c.id && (
         <div className="card" style={{ marginTop: 8 }}>
-          <textarea value={replyText} onChange={(e) => setReplyText(e.target.value)} placeholder="Votre réponse…" />
-          <button className="btn primary small mt" onClick={() => onSubmit(c.id, replyText)}>Répondre</button>{' '}
-          <button className="btn ghost small" onClick={() => setReplyTo(null)}>Annuler</button>
+          <textarea value={replyText} onChange={(e) => setReplyText(e.target.value)} placeholder={t('replyPlaceholder')} />
+          <button className="btn primary small mt" onClick={() => onSubmit(c.id, replyText)}>{t('replyBtn')}</button>{' '}
+          <button className="btn ghost small" onClick={() => setReplyTo(null)}>{t('cancelBtn')}</button>
         </div>
       )}
       {c.replies?.length > 0 && (

@@ -5,10 +5,11 @@ import { api, formatNumber } from '../api.js';
 import { useToast } from '../AuthContext.jsx';
 import { Loading, EmptyState, Pagination, VerifiedBadge, DemoBadge } from '../components/ui.jsx';
 import { GeoFields } from '../components/fields.jsx';
+import PharmacyMap from '../components/PharmacyMap.jsx';
 import { useLang } from '../i18n.jsx';
 
 export default function Pharmacies() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [q, setQ] = useState('');
   const [regionId, setRegionId] = useState(null);
   const [cityId, setCityId] = useState(null);
@@ -29,16 +30,16 @@ export default function Pharmacies() {
   const navigate = useNavigate();
 
   function locate() {
-    if (!navigator.geolocation) { showToast('Géolocalisation non disponible sur cet appareil.'); return; }
+    if (!navigator.geolocation) { showToast(t('geoUnavailableToast')); return; }
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setLocating(false);
         setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
         setPage(1);
-        showToast('Pharmacies triées par distance depuis votre position.', 'success');
+        showToast(t('sortedByDistanceToast'), 'success');
       },
-      () => { setLocating(false); showToast('Position refusée : activez la géolocalisation ou utilisez les filtres localité/quartier.'); },
+      () => { setLocating(false); showToast(t('geoRefusedFiltersToast')); },
       { timeout: 10000, maximumAge: 300000 }
     );
   }
@@ -49,7 +50,7 @@ export default function Pharmacies() {
     setPage(1);
   }
 
-  const formatKm = (v) => `${Number(v).toFixed(1).replace('.', ',')} km`;
+  const formatKm = (v) => `${Number(v).toFixed(1).replace('.', lang === 'en' ? '.' : ',')} km`;
 
   // Lien itinéraire Google Maps (gratuit, sans clé API) ; origine = position si autorisée
   const directionsUrl = (p) => {
@@ -99,10 +100,20 @@ export default function Pharmacies() {
     return list.find((n) => n.id === p.neighborhoodId)?.name || '';
   };
 
+  // Vue carte : pharmacies enrichies (ville/quartier/région) + celles géolocalisées
+  const enriched = (data?.pharmacies || []).map((p) => ({
+    ...p,
+    _ville: cityName(p.cityId),
+    _quartier: hoodName(p),
+    _region: regionName(p.regionId)
+  }));
+  const localisees = enriched.filter((p) => p.latitude != null && p.longitude != null);
+  const sansPosition = enriched.length - localisees.length;
+
   return (
     <div className="container">
       <div className="page-head">
-        <div className="breadcrumb"><Link to="/">Accueil</Link> › Pharmacies</div>
+        <div className="breadcrumb"><Link to="/">{t('home')}</Link> › {t('pharmaciesTitle')}</div>
         <h1>{t('pharmaciesTitle')}</h1>
         <p className="muted">{t('pharmaciesSubtitle')}</p>
         <div className="view-toggle mt">
@@ -112,7 +123,7 @@ export default function Pharmacies() {
       </div>
 
       <div className="card mb">
-        <input type="search" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Nom de la pharmacie ou adresse…" aria-label="Rechercher une pharmacie" style={{ marginBottom: 8 }} />
+        <input type="search" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder={t('pharmaSearchPlaceholder')} aria-label={t('searchPharmacyAria')} style={{ marginBottom: 8 }} />
         <GeoFields regionId={regionId} cityId={cityId} neighborhoodId={neighborhoodId} onChange={(v) => { if (v.regionId !== undefined) setRegionId(v.regionId); if (v.cityId !== undefined) setCityId(v.cityId); if (v.neighborhoodId !== undefined) setNeighborhoodId(v.neighborhoodId); setPage(1); }} />
         <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
           <input type="checkbox" style={{ width: 'auto' }} checked={verifiedOnly} onChange={(e) => { setVerifiedOnly(e.target.checked); setPage(1); }} /> {t('verifiedOnly')}
@@ -120,57 +131,55 @@ export default function Pharmacies() {
         <div className="meta mt" style={{ alignItems: 'center' }}>
           {!coords ? (
             <button type="button" className="btn primary small" onClick={locate} disabled={locating}>
-              {locating ? 'Localisation en cours…' : '📍 Autour de moi (GPS)'}
+              {locating ? t('locatingWord') : t('aroundMeBtn')}
             </button>
           ) : (
             <>
-              <span className="badge">📍 Position activée — tri par distance</span>
+              <span className="badge">{t('positionOnSorting')}</span>
               <label style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-                Rayon :
+                {t('radiusLbl')}
                 <select value={radiusKm} onChange={(e) => { setRadiusKm(Number(e.target.value)); setPage(1); }} style={{ width: 'auto' }}>
-                  <option value={0}>Tous</option>
+                  <option value={0}>{t('allTypesOpt')}</option>
                   <option value={2}>2 km</option>
                   <option value={5}>5 km</option>
                   <option value={10}>10 km</option>
                   <option value={25}>25 km</option>
                 </select>
               </label>
-              <button type="button" className="btn ghost small" onClick={clearGeo}>✕ Désactiver</button>
+              <button type="button" className="btn ghost small" onClick={clearGeo}>{t('disableBtn')}</button>
             </>
           )}
         </div>
-        <p className="help">La géolocalisation est facultative et ponctuelle : votre position sert uniquement à trier les pharmacies par distance, elle n'est jamais enregistrée. Sans position autorisée, nous affichons « Localité · Quartier ».</p>
+        <p className="help">{t('geoHelpPharmacies')}</p>
       </div>
 
       {loading ? <Loading /> : view === 'carte' ? (
         <>
           <p className="muted">
-            {formatNumber(localisees.length)} pharmacie(s) localisée(s) sur la carte
-            {sansPosition > 0 && <> — {formatNumber(sansPosition)} sans position GPS (non affichée{sansPosition > 1 ? 's' : ''})</>}
-            {coords ? ' · triées par distance depuis votre position' : ''}
+            {formatNumber(localisees.length)} {t('pharmaciesOnMapCount')}
+            {sansPosition > 0 && <> — {formatNumber(sansPosition)} {t('withoutGpsSuffix')} ({lang === 'en' ? 'not displayed' : sansPosition > 1 ? 'non affichées' : 'non affichée'})</>}
+            {coords && <> · {t('sortedByDistanceSuffix')}</>}
           </p>
           {localisees.length === 0 ? (
-            <EmptyState title="Aucune pharmacie localisée sur la carte">
-              Élargissez les filtres, ou passez en mode « Autour de moi » avec le GPS. Les pharmacies sans coordonnées connues n'apparaissent pas sur la carte.
-            </EmptyState>
+            <EmptyState title={t('noPharmacyOnMapTitle')}>{t('noPharmacyOnMapText')}</EmptyState>
           ) : (
             <PharmacyMap pharmacies={enriched} userCoords={coords} height="72vh" onOpenPharmacy={(id) => navigate(`/pharmacies/${id}`)} />
           )}
-          <p className="help mt">💊 verte = pharmacie vérifiée, grise = vérification en cours. Cliquez un marqueur pour ouvrir la fiche, voir le prix minimum relevé et lancer l'itinéraire.</p>
+          <p className="help mt">{t('markerHelp')}</p>
         </>
       ) : (
         <>
-          <p className="muted">{formatNumber(data?.total || 0)} pharmacie(s)</p>
-          {(data?.pharmacies || []).length === 0 ? <EmptyState title="Aucune pharmacie trouvée">Élargissez les filtres ou proposez une nouvelle pharmacie depuis « Partager un prix ».</EmptyState> : (
+          <p className="muted">{formatNumber(data?.total || 0)} {lang === 'en' ? 'pharmacy(ies)' : 'pharmacie(s)'}</p>
+          {(data?.pharmacies || []).length === 0 ? <EmptyState title={t('noPharmacyFoundTitle')}>{t('noPharmacyFoundText')}</EmptyState> : (
             (data?.pharmacies || []).map((p) => (
               <Link key={p.id} to={`/pharmacies/${p.id}`} className="card" style={{ display: 'block', color: 'inherit' }}>
                 <strong>🏪 {p.name}</strong> {p.isDemo === 1 && <DemoBadge />} <VerifiedBadge status={p.verificationStatus} />
                 <div className="meta mt">
                   <span className="m">📍 {hoodName(p) ? `${hoodName(p)} · ` : ''}{cityName(p.cityId)}{regionName(p.regionId) ? ` · ${regionName(p.regionId)}` : ''}</span>
-                  {p.distanceKm != null && <span className="m">🧭 À environ {formatKm(p.distanceKm)}</span>}
+                  {p.distanceKm != null && <span className="m">🧭 {t('aboutKm')} {formatKm(p.distanceKm)}</span>}
                   {p.address && <span className="m">{p.address}</span>}
                   {p.openingHours && <span className="m">🕐 {p.openingHours}</span>}
-                  <span className="m">{formatNumber(p.stats?.n || 0)} relevés</span>
+                  <span className="m">{formatNumber(p.stats?.n || 0)} {t('reportsWord')}</span>
                 </div>
                 <div className="mt">
                   <span
@@ -182,7 +191,7 @@ export default function Pharmacies() {
                       window.open(directionsUrl(p), '_blank', 'noopener,noreferrer');
                     }}
                   >
-                    🧭 Itinéraire
+                    {t('directionsBtn')}
                   </span>
                 </div>
               </Link>
