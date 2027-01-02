@@ -90,7 +90,7 @@ export default function Layout({ children }) {
               aria-label={lang === 'fr' ? 'Switch to English' : 'Passer en français'}
               title={lang === 'fr' ? 'English version' : 'Version française'}
             >
-              🌐 {lang === 'fr' ? 'EN' : 'FR'}
+              🌐 <span className="lang-code">{lang === 'fr' ? 'EN' : 'FR'}</span>
             </button>
             <Link to="/carte" className="btn ghost small desktop-only">{t('map')}</Link>
             <Link to="/publier" className="btn primary small desktop-only">{t('sharePrice')}</Link>
@@ -140,9 +140,8 @@ export default function Layout({ children }) {
       <nav className="bottom-nav mobile-only">
         <NavLink to="/" end> <span className="ico">🏠</span>{t('home')}</NavLink>
         <NavLink to="/rechercher"><span className="ico">🔎</span>{t('searchNav')}</NavLink>
-        <NavLink to="/publier"><span className="ico">＋</span>{t('publish')}</NavLink>
+        <NavLink to="/publier" className="bottom-publish"><span className="ico">＋</span><span>{t('publish')}</span></NavLink>
         <NavLink to="/carte"><span className="ico">🗺</span>{t('map')}</NavLink>
-        <NavLink to="/communaute"><span className="ico">💬</span>{t('community')}</NavLink>
         <NavLink to={user ? '/profil' : '/connexion'}><span className="ico">👤</span>{user ? t('profile') : t('connexion')}</NavLink>
       </nav>
 

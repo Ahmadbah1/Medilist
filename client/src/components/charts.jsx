@@ -32,7 +32,7 @@ export function LineChart({ points = [], formatY = (v) => v, height = 240, ariaL
   const gridVals = [yMin + (yMax - yMin) * 0.25, yMin + (yMax - yMin) * 0.5, yMin + (yMax - yMin) * 0.75];
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="line-chart" role="img" aria-label={ariaLabel} preserveAspectRatio="none" style={{ width: '100%', height }}>
+    <svg viewBox={`0 0 ${W} ${H}`} className="line-chart" role="img" aria-label={ariaLabel} style={{ width: '100%', height: 'auto', display: 'block' }}>
       <defs>
         <linearGradient id={`fill-${gid}`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="var(--green)" stopOpacity="0.28" />
