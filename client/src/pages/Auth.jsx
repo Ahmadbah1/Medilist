@@ -45,7 +45,7 @@ export function Login() {
     e.preventDefault(); setBusy(true); setError('');
     try {
       await login(identifier.trim(), password);
-      showToast('Bienvenue sur MediList 🇨🇲', 'success');
+      showToast('Bienvenue sur MediList', 'success');
       navigate('/profil');
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }

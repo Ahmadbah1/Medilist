@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, formatNumber, timeAgo, formatPrice } from '../api.js';
 import { useAuth, useToast } from '../AuthContext.jsx';
 import { useAsync } from '../hooks.js';
-import { Loading, EmptyState, Avatar, RoleBadge, Field, TrustBadge, DemoBadge } from '../components/ui.jsx';
+import { Loading, EmptyState, Avatar, RoleBadge, Field, TrustBadge, DemoBadge, Modal } from '../components/ui.jsx';
 import { PasswordInput, PasswordStrength } from '../components/fields.jsx';
 import PriceCard from '../components/PriceCard.jsx';
 import ReportModal from '../components/ReportModal.jsx';
@@ -172,20 +172,117 @@ function Saved() {
   ));
 }
 
-// --- Photo de profil : téléversement (recadrée carrée côté navigateur) ou URL ---
-async function optimizeAvatar(file) {
-  try {
-    const bmp = await createImageBitmap(file);
-    const side = Math.min(bmp.width, bmp.height, 512);
-    const canvas = document.createElement('canvas');
-    canvas.width = side; canvas.height = side;
-    const ctx = canvas.getContext('2d');
-    ctx.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, side, side);
-    const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.85));
-    if (blob) return new File([blob], 'avatar.jpg', { type: 'image/jpeg' });
-  } catch { /* repli : fichier original */ }
-  return file;
+// --- Recadrage interactif avant envoi : glisser pour repositionner, curseur pour zoomer ---
+function AvatarCropper({ url, onCancel, onConfirm }) {
+  const boxRef = useRef(null);
+  const imgRef = useRef(null);
+  const dragRef = useRef(null);
+  const [nat, setNat] = useState(null);
+  const [box, setBox] = useState(300);
+  const [zoom, setZoom] = useState(1);
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const measure = () => { if (boxRef.current) setBox(boxRef.current.clientWidth || 300); };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []);
+
+  const coverScale = nat ? Math.max(box / nat.w, box / nat.h) : 1;
+  const scale = coverScale * zoom;
+
+  function clamp(o, z = zoom) {
+    if (!nat) return o;
+    const sc = coverScale * z;
+    const dw = nat.w * sc, dh = nat.h * sc;
+    return {
+      x: Math.min(0, Math.max(box - dw, o.x)),
+      y: Math.min(0, Math.max(box - dh, o.y))
+    };
+  }
+  function centerFor(z) {
+    if (!nat) return { x: 0, y: 0 };
+    const sc = coverScale * z;
+    return { x: (box - nat.w * sc) / 2, y: (box - nat.h * sc) / 2 };
+  }
+
+  useEffect(() => { if (nat) setOffset(centerFor(1)); }, [nat, box]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setOffset((o) => clamp(o)); }, [nat, box]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function changeZoom(z) { setZoom(z); setOffset((o) => clamp(o, z)); }
+  function reset() { setZoom(1); setOffset(centerFor(1)); }
+
+  function onPointerDown(e) {
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    dragRef.current = { sx: e.clientX, sy: e.clientY, ox: offset.x, oy: offset.y };
+  }
+  function onPointerMove(e) {
+    const d = dragRef.current;
+    if (!d) return;
+    setOffset(clamp({ x: d.ox + (e.clientX - d.sx), y: d.oy + (e.clientY - d.sy) }));
+  }
+  function onPointerUp() { dragRef.current = null; }
+
+  async function confirm() {
+    const img = imgRef.current;
+    if (!img || !nat) return;
+    setBusy(true);
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512; canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      const sw = box / scale;
+      ctx.drawImage(img, -offset.x / scale, -offset.y / scale, sw, sw, 0, 0, 512, 512);
+      const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.88));
+      if (!blob) throw new Error('Recadrage impossible sur cette image.');
+      await onConfirm(new File([blob], 'avatar.jpg', { type: 'image/jpeg' }));
+    } catch (e) {
+      setBusy(false);
+      if (e?.message) alert(e.message);
+    }
+  }
+
+  return (
+    <Modal title="🖼 Recadrer votre photo" onClose={onCancel}>
+      <div
+        ref={boxRef}
+        className="avatar-crop-box"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        role="application"
+        aria-label="Zone de recadrage : glissez l’image pour la repositionner"
+      >
+        <img
+          ref={imgRef}
+          src={url}
+          alt="Aperçu à recadrer"
+          onLoad={(e) => setNat({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+          style={nat ? { width: nat.w * scale, height: nat.h * scale, left: offset.x, top: offset.y } : { display: 'none' }}
+          draggable={false}
+        />
+        <div className="avatar-crop-frame" />
+      </div>
+      <p className="help center mt">👆 Glissez l’image pour la repositionner, puis zoomez avec le curseur.</p>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
+        <span aria-hidden="true">🔍−</span>
+        <input type="range" min="1" max="3" step="0.01" value={zoom} onChange={(e) => changeZoom(Number(e.target.value))} aria-label="Zoom" style={{ flex: 1 }} />
+        <span aria-hidden="true">🔍+</span>
+      </label>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end', marginTop: 14 }}>
+        <button type="button" className="btn ghost small" onClick={onCancel} disabled={busy}>Annuler</button>
+        <button type="button" className="btn outline small" onClick={reset} disabled={busy || !nat}>Recentrer</button>
+        <button type="button" className="btn primary small" onClick={confirm} disabled={busy || !nat}>
+          {busy ? 'Envoi…' : '✓ Valider la photo'}
+        </button>
+      </div>
+    </Modal>
+  );
 }
+
 
 function AvatarEditor({ user, onDone }) {
   const { showToast } = useToast();
@@ -193,24 +290,34 @@ function AvatarEditor({ user, onDone }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [url, setUrl] = useState('');
+  const [cropUrl, setCropUrl] = useState(null);
 
-  async function onFile(e) {
+  useEffect(() => () => { if (cropUrl) URL.revokeObjectURL(cropUrl); }, [cropUrl]);
+
+  function onFile(e) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
       return setError('Format non pris en charge : utilisez une image JPG, PNG ou WebP.');
     }
+    setError('');
+    setCropUrl(URL.createObjectURL(file)); // aperçu -> recadrage avant envoi
+  }
+
+  async function confirmCrop(file) {
     setBusy(true); setError('');
     try {
-      const optimized = await optimizeAvatar(file);
       const fd = new FormData();
-      fd.append('avatar', optimized);
+      fd.append('avatar', file);
       await api.postForm('/me/avatar', fd);
+      setCropUrl(null);
       showToast('Photo de profil mise à jour.', 'success');
       onDone?.();
-    } catch (err) { setError(err.message); }
-    finally { setBusy(false); }
+    } catch (err) {
+      setCropUrl(null);
+      setError(err.message);
+    } finally { setBusy(false); }
   }
 
   async function remove() {
@@ -250,8 +357,9 @@ function AvatarEditor({ user, onDone }) {
           </div>
           <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={onFile} />
           <p className="help mt">
-            JPG, PNG ou WebP. L’image est automatiquement recadrée en carré et optimisée avant l’envoi —
-            votre photo sera visible sur vos contributions et votre profil public.
+            JPG, PNG ou WebP. Après le choix du fichier, un écran de recadrage vous permet de
+            <strong> repositionner et zoomer votre image</strong> avant l’envoi — elle sera ensuite
+            optimisée automatiquement. Votre photo sera visible sur vos contributions et votre profil public.
           </p>
         </div>
       </div>
@@ -262,6 +370,13 @@ function AvatarEditor({ user, onDone }) {
         </div>
       </Field>
       {error && <div className="error-text">{error}</div>}
+      {cropUrl && (
+        <AvatarCropper
+          url={cropUrl}
+          onCancel={() => setCropUrl(null)}
+          onConfirm={confirmCrop}
+        />
+      )}
     </div>
   );
 }
@@ -427,7 +542,7 @@ function EditProfile({ user, onDone }) {
           </Field>
         </div>
 
-        <Field label="Ville" help="Affichée sur votre profil public si le profil est public.">
+        <Field label="Localité" help="Affichée sur votre profil public si le profil est public. Toutes les localités du Cameroun sont disponibles.">
           <select value={form.cityId} onChange={(e) => set('cityId', e.target.value)}>
             <option value="">— Non renseigné —</option>
             {(geo?.regions || []).map((r) => (
@@ -511,7 +626,7 @@ function Preferences({ user }) {
         <h3>🔒 Confidentialité</h3>
         <ToggleRow
           label="Profil public"
-          help="Si désactivé, les visiteurs ne voient que votre nom, votre photo et votre rôle. Bio, ville, métier, site web et contributions récentes restent masqués."
+          help="Si désactivé, les visiteurs ne voient que votre nom, votre photo et votre rôle. Bio, localité, métier, site web et contributions récentes restent masqués."
           value={prefs.profilePublic}
           disabled={busyKey === 'profilePublic'}
           onChange={(v) => toggle('profilePublic', v)}

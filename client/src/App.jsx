@@ -5,6 +5,7 @@ import Search from './pages/Search.jsx';
 import MedicineDetail from './pages/MedicineDetail.jsx';
 import Pharmacies from './pages/Pharmacies.jsx';
 import PharmacyDetail from './pages/PharmacyDetail.jsx';
+import MapPage from './pages/MapPage.jsx';
 import PublishPrice from './pages/PublishPrice.jsx';
 import PriceDetail from './pages/PriceDetail.jsx';
 import Community from './pages/Community.jsx';
@@ -37,6 +38,7 @@ export default function App() {
       <Route path="/medicaments/:id" element={<MedicineDetail />} />
       <Route path="/pharmacies" element={<Pharmacies />} />
       <Route path="/pharmacies/:id" element={<PharmacyDetail />} />
+      <Route path="/carte" element={<MapPage />} />
       <Route path="/publier" element={<PublishPrice />} />
       <Route path="/prix/:id" element={<PriceDetail />} />
       <Route path="/communaute" element={<Community />} />

@@ -25,7 +25,7 @@ export default function Home() {
     <>
       <section className="hero">
         <img className="hero-logo" src="/logo-full.png" alt="Logo MediList — capsule rouge et blanche sur fond vert" width="128" height="124" />
-        <h1>MEDILIST 🇨🇲</h1>
+        <h1>MEDILIST</h1>
         <div className="slogan">Initiative citoyenne pour un avenir radieux</div>
         <form className="search-box" onSubmit={submit} role="search">
           <input

@@ -1,6 +1,7 @@
 // MediList — couche base de données (node:sqlite, intégré à Node 22)
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, mkdirSync } from 'node:fs';
+import { ensureLocalities } from './localities.js';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -52,6 +53,9 @@ const PROFILE_COLUMNS = {
 for (const [col, def] of Object.entries(PROFILE_COLUMNS)) {
   if (!userColumns.includes(col)) db.exec(`ALTER TABLE users ADD COLUMN ${col} ${def}`);
 }
+
+// Migration douce : toutes les localités du Cameroun dans les menus déroulants
+try { ensureLocalities(db, slugify); } catch { /* les régions/forage existent au seed */ }
 
 // ---------------------------------------------------------------------------
 // Configuration par défaut (seuils configurables)

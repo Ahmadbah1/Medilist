@@ -2,6 +2,7 @@
 // Aucun prix réel n'est inventé : toutes les entités portent isDemo = 1.
 import { db, now, transaction, normalizeText, slugify } from './db.js';
 import { hashPassword } from './middleware/auth.js';
+import { LOCALITIES } from './localities.js';
 import { recalculateTrustScore, recalculateReputation } from './trust.js';
 
 export function isSeeded() {
@@ -35,6 +36,16 @@ export function seed() {
     const insCity = db.prepare('INSERT INTO city (regionId, name, slug, latitude, longitude) VALUES (?,?,?,?,?)');
     const cityId = {};
     for (const [name, code, lat, lng] of cities) cityId[name] = Number(insCity.run(regionId[code], name, slugify(name), lat, lng).lastInsertRowid);
+
+    // Toutes les localités du Cameroun (menus déroulants : profil, pharmacies…)
+    const insertedNames = new Set(cities.map(([n]) => n));
+    for (const [code, names] of Object.entries(LOCALITIES)) {
+      for (const name of names) {
+        if (insertedNames.has(name)) continue;
+        insertedNames.add(name);
+        cityId[name] = Number(insCity.run(regionId[code], name, slugify(name), null, null).lastInsertRowid);
+      }
+    }
 
     // --- Quartiers ---
     const neighborhoods = [
