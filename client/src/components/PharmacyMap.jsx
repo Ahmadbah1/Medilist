@@ -4,17 +4,21 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { currentLang } from '../api.js';
+import { useLang } from '../i18n.jsx';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-const formatKm = (v) => `${Number(v).toFixed(1).replace('.', ',')} km`;
+const langNow = () => currentLang();
+const formatKm = (v) => `${Number(v).toFixed(1).replace('.', langNow() === 'en' ? '.' : ',')} km`;
 
 function badgeFor(p) {
-  if (p.verificationStatus === 'VERIFIED') return '<span class="badge green">✓ Vérifiée</span>';
-  if (p.verificationStatus === 'PENDING') return '<span class="badge warn">Vérification en cours</span>';
-  if (p.verificationStatus === 'SUSPENDED') return '<span class="badge danger">Suspendue</span>';
-  return '<span class="badge">Non vérifiée</span>';
+  const en = langNow() === 'en';
+  if (p.verificationStatus === 'VERIFIED') return `<span class="badge green">✓ ${en ? 'Verified' : 'Vérifiée'}</span>`;
+  if (p.verificationStatus === 'PENDING') return `<span class="badge warn">${en ? 'Verification in progress' : 'Vérification en cours'}</span>`;
+  if (p.verificationStatus === 'SUSPENDED') return `<span class="badge danger">${en ? 'Suspended' : 'Suspendue'}</span>`;
+  return `<span class="badge">${en ? 'Not verified' : 'Non vérifiée'}</span>`;
 }
 
 const TILE_LAYERS = {
@@ -31,6 +35,7 @@ const TILE_LAYERS = {
 const currentTheme = () => (document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
 
 export default function PharmacyMap({ pharmacies = [], userCoords = null, height = '70vh', onOpenPharmacy, focusId = null }) {
+  const { t } = useLang();
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const markersRef = useRef(null);
@@ -87,14 +92,15 @@ export default function PharmacyMap({ pharmacies = [], userCoords = null, height
       const origin = userCoords ? `&origin=${userCoords.lat},${userCoords.lng}` : '';
       const itinerary = `https://www.google.com/maps/dir/?api=1&destination=${dest}${origin}`;
       const lieu = [p._quartier, p._ville, p._region].filter(Boolean).join(' · ');
-      const dist = p.distanceKm != null ? `<div>🧭 À environ ${formatKm(p.distanceKm)}</div>` : '';
+      const dist = p.distanceKm != null ? `<div>🧭 ${langNow() === 'en' ? 'About' : 'À environ'} ${formatKm(p.distanceKm)}</div>` : '';
+      const statsEn = langNow() === 'en';
       const stats = p.stats
-        ? `<div>${Number(p.stats.n || 0)} relevé(s)${Number(p.stats.min) > 0 ? ` · dès ${Number(p.stats.min).toLocaleString('fr-FR')} FCFA` : ''}</div>`
+        ? `<div>${Number(p.stats.n || 0)} ${statsEn ? 'report(s)' : 'relevé(s)'}${Number(p.stats.min) > 0 ? ` · ${statsEn ? 'from' : 'dès'} ${Number(p.stats.min).toLocaleString(statsEn ? 'en-US' : 'fr-FR')} FCFA` : ''}</div>`
         : '';
 
       const popup = `
         <div class="pharm-popup">
-          <strong>🏪 ${esc(p.name)}</strong> ${badgeFor(p)}${p.isDemo === 1 ? ' <span class="badge demo">Démo</span>' : ''}
+          <strong>🏪 ${esc(p.name)}</strong> ${badgeFor(p)}${p.isDemo === 1 ? ` <span class="badge demo">${langNow() === 'en' ? 'Demo' : 'Démo'}</span>` : ''}
           ${lieu ? `<div>📍 ${esc(lieu)}</div>` : ''}
           ${p.address ? `<div>${esc(p.address)}</div>` : ''}
           ${dist}
@@ -102,8 +108,8 @@ export default function PharmacyMap({ pharmacies = [], userCoords = null, height
           ${p.phone ? `<div>📞 ${esc(p.phone)}</div>` : ''}
           ${stats}
           <div class="pharm-popup-actions">
-            <a href="/pharmacies/${p.id}" data-pharm-link="${p.id}">Voir la fiche</a>
-            <a href="${itinerary}" target="_blank" rel="noreferrer">🧭 Itinéraire</a>
+            <a href="/pharmacies/${p.id}" data-pharm-link="${p.id}">${langNow() === 'en' ? 'View listing' : 'Voir la fiche'}</a>
+            <a href="${itinerary}" target="_blank" rel="noreferrer">🧭 ${langNow() === 'en' ? 'Directions' : 'Itinéraire'}</a>
           </div>
         </div>`;
 
@@ -121,7 +127,7 @@ export default function PharmacyMap({ pharmacies = [], userCoords = null, height
         iconAnchor: [10, 10]
       });
       userMarkerRef.current = L.marker([userCoords.lat, userCoords.lng], { icon: dot })
-        .bindPopup('📍 Vous êtes ici')
+        .bindPopup(langNow() === 'en' ? '📍 You are here' : '📍 Vous êtes ici')
         .addTo(map);
     }
 
@@ -175,10 +181,10 @@ export default function PharmacyMap({ pharmacies = [], userCoords = null, height
 
   return (
     <div className="map-wrap" onClickCapture={handlePopupClick}>
-      <div ref={containerRef} style={{ height, width: '100%' }} aria-label="Carte des pharmacies" />
+      <div ref={containerRef} style={{ height, width: '100%' }} aria-label={t('pharmaciesMapAria')} />
       {userCoords && (
         <button type="button" className="btn outline small map-mypos-btn" onClick={goToMe}>
-          📍 Ma position
+          {t('myPositionBtn')}
         </button>
       )}
     </div>

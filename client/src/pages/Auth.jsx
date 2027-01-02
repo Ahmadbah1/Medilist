@@ -47,7 +47,7 @@ export function Login() {
     e.preventDefault(); setBusy(true); setError('');
     try {
       await login(identifier.trim(), password);
-      showToast('Bienvenue sur MediList', 'success');
+      showToast(t('welcomeToast'), 'success');
       navigate('/profil');
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
@@ -66,19 +66,19 @@ export function Login() {
         {oauthError && (
           <div className="error-text" role="alert">
             {oauthError === 'google_not_configured'
-              ? 'La connexion Google n’est pas encore activée sur ce site.'
-              : 'La connexion Google a échoué. Réessayez ou connectez-vous avec votre mot de passe.'}
+              ? t('googleNotEnabledMsg')
+              : t('googleFailedMsg')}
           </div>
         )}
         {error && <div className="error-text" role="alert">{error}</div>}
         <button className="btn primary block mt" disabled={busy}>{busy ? t('signingIn') : t('signInBtn')}</button>
-        <GoogleButton label="Continuer avec Google" />
+        <GoogleButton label={t('continueGoogle')} />
         <p className="help center mt">
           <Link to="/mot-de-passe-oublie">{t('forgotPasswordLink')}</Link><br />
           {t('noAccountYet')} <Link to="/inscription">{t('createFreeAccount')}</Link>
         </p>
         <div className="divider" />
-        <p className="help center"><DemoBadge /> Comptes de démonstration (mot de passe <code>demo12345</code>) : <code>member</code>, <code>trustedcontributor</code>, <code>pharmacienne</code>, <code>moderator</code>, <code>admin</code>, <code>superadmin</code>.</p>
+        <p className="help center"><DemoBadge /> {t('demoAccountsLbl')} <code>demo12345</code> : <code>member</code>, <code>trustedcontributor</code>, <code>pharmacienne</code>, <code>moderator</code>, <code>admin</code>, <code>superadmin</code>.</p>
       </form>
     </div>
   );
@@ -113,16 +113,16 @@ export function Register() {
 
   async function submit(e) {
     e.preventDefault(); setError('');
-    if (form.password !== form.confirm) return setError('Les mots de passe ne correspondent pas.');
-    if (form.password.length < 8) return setError('Le mot de passe doit contenir au moins 8 caractères.');
-    if (!consent) return setError('Veuillez accepter les conditions d’utilisation pour continuer.');
-    if (usernameState === 'taken') return setError('Ce nom d’utilisateur est déjà pris.');
+    if (form.password !== form.confirm) return setError(t('passwordsNoMatch'));
+    if (form.password.length < 8) return setError(t('passwordMin8Err'));
+    if (!consent) return setError(t('acceptTermsErr'));
+    if (usernameState === 'taken') return setError(t('usernameTakenErr'));
     setBusy(true);
     try {
       const r = await register({ username: form.username.trim(), email: form.email.trim(), phone: form.phone.trim() || undefined, password: form.password, bio: form.bio.trim() || undefined, consent: true });
-      showToast('Compte créé. Bienvenue dans la communauté !', 'success');
+      showToast(t('accountCreatedToast'), 'success');
       if (r?.devToken) { setDone({ email: form.email.trim(), devToken: r.devToken }); return; }
-      showToast('📧 Un e-mail de confirmation vient d’être envoyé — cliquez le lien pour vérifier votre adresse.', 'info');
+      showToast(t('confirmEmailSentToast'), 'info');
       navigate('/profil');
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
@@ -133,43 +133,43 @@ export function Register() {
       <div className="page-head center"><img className="auth-logo" src="/logo-full.png" alt="Logo MediList" width="92" height="89" /><h1>{t('registerTitle')}</h1><p className="muted">{t('registerSubtitle')}</p></div>
       {done ? (
         <div className="card center">
-          <h2>Compte créé 🎉</h2>
-          <p>Un e-mail de confirmation a été envoyé à <strong>{done.email}</strong>.<br />Cliquez sur le lien reçu pour vérifier votre adresse (valide 24 heures).</p>
+          <h2>{t('accountCreatedTitle')}</h2>
+          <p>{t('confirmEmailSentText1')} <strong>{done.email}</strong>.<br />{t('confirmEmailSentText2')}</p>
           {done.devToken && (
             <p className="help mt">
-              Démonstration sans e-mail réel :{' '}
-              <Link className="btn outline small" to={`/verifier-email?token=${done.devToken}`}>✅ Vérifier mon e-mail (démo)</Link>
+              {t('demoNoEmailText')}{' '}
+              <Link className="btn outline small" to={`/verifier-email?token=${done.devToken}`}>{t('verifyMyEmailDemo')}</Link>
             </p>
           )}
-          <p className="mt"><Link className="btn primary" to="/profil">Aller à mon profil</Link></p>
+          <p className="mt"><Link className="btn primary" to="/profil">{t('goToProfileBtn')}</Link></p>
         </div>
       ) : (
       <form className="card" onSubmit={submit}>
-        <Field label="Nom d'utilisateur" required help={usernameState === 'available' ? '✅ Ce nom d’utilisateur est disponible' : usernameState === 'taken' ? '❌ Ce nom d’utilisateur est déjà pris' : usernameState === 'checking' ? 'Vérification de la disponibilité…' : usernameState === 'short' ? 'Au moins 3 caractères requis.' : 'Au moins 3 caractères, affiché publiquement.'}>
+        <Field label={t('usernameLbl')} required help={usernameState === 'available' ? t('usernameAvailableHelp') : usernameState === 'taken' ? t('usernameTakenHelp') : usernameState === 'checking' ? t('usernameCheckingHelp') : usernameState === 'short' ? t('usernameShortHelp') : t('usernameHelpDefault')}>
           <input value={form.username} onChange={(e) => set('username', e.target.value)} autoComplete="username" required minLength={3} />
         </Field>
-        <Field label="E-mail" required help="Jamais affiché publiquement.">
+        <Field label={t('emailLbl')} required help={t('emailNeverShownHelp')}>
           <input type="email" value={form.email} onChange={(e) => set('email', e.target.value)} autoComplete="email" required />
         </Field>
-        <Field label="Téléphone (facultatif)" help="Format international recommandé, ex. +2376XXXXXXXX. Jamais affiché publiquement.">
+        <Field label={t('phoneOptionalLbl')} help={t('phoneHelp')}>
           <input type="tel" value={form.phone} onChange={(e) => set('phone', e.target.value)} autoComplete="tel" placeholder="+2376 XX XX XX XX" />
         </Field>
         <div className="field-row">
-          <Field label="Mot de passe" required help="8 caractères minimum.">
+          <Field label={t('password')} required help={t('pwdMin8')}>
             <PasswordInput value={form.password} onChange={(e) => set('password', e.target.value)} autoComplete="new-password" required minLength={8} />
           </Field>
-          <Field label="Confirmer" required>
+          <Field label={t('confirmLbl')} required>
             <PasswordInput value={form.confirm} onChange={(e) => set('confirm', e.target.value)} autoComplete="new-password" required minLength={8} />
           </Field>
         </div>
         <PasswordStrength password={form.password} />
-        <Field label="Bio (facultatif)">
+        <Field label={t('bioOptionalLbl')}>
           <textarea value={form.bio} onChange={(e) => set('bio', e.target.value)} maxLength={500} style={{ minHeight: 70 }} />
         </Field>
         {error && <div className="error-text" role="alert">{error}</div>}
         <label className="consent-row">
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required />
-          <span>J’accepte les <Link to="/conditions" target="_blank" rel="noreferrer">conditions d’utilisation</Link> de MediList.</span>
+          <span>{t('consentText1')} <Link to="/conditions" target="_blank" rel="noreferrer">{t('termsCrumb')}</Link> {t('consentText2')}</span>
         </label>
         <button className="btn primary block mt" disabled={busy}>{busy ? t('creatingAccount') : t('createAccount')}</button>
         <GoogleButton label={t('googleRegister')} />
@@ -191,7 +191,7 @@ export function ForgotPassword() {
     e.preventDefault(); setError('');
     try {
       const r = await api.post('/auth/forgot-password', { email: email.trim() });
-      setMessage(r.message || 'Si un compte existe, un lien a été envoyé.');
+      setMessage(r.message || t('resetLinkFallback'));
       if (r.devToken) setDevToken(r.devToken);
     } catch (err) { setError(err.message); }
   }
@@ -200,26 +200,27 @@ export function ForgotPassword() {
     <div className="container" style={{ maxWidth: 480 }}>
       <div className="page-head center"><img className="auth-logo" src="/logo-full.png" alt="Logo MediList" width="92" height="89" /><h1>{t('forgotTitle')}</h1></div>
       <form className="card" onSubmit={submit}>
-        <Field label="E-mail" required>
+        <Field label={t('emailLbl')} required>
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         </Field>
         {message && <div className="notice" style={{ background: 'var(--ok-bg)', color: 'var(--ok)', borderRadius: 10, textAlign: 'left', marginTop: 10 }}>{message}</div>}
         {devToken && (
           <div className="notice demo mt" style={{ textAlign: 'left', borderRadius: 10 }}>
-            <strong>Mode démonstration</strong> — aucun e-mail réel n'est envoyé. Votre jeton de réinitialisation :
+            <strong>{t('demoModeTitle')}</strong> {t('demoModeText')}
             <div style={{ wordBreak: 'break-all', margin: '8px 0' }}><code>{devToken}</code></div>
-            <Link className="btn primary small" to={`/reinitialiser?token=${encodeURIComponent(devToken)}`}>Réinitialiser mon mot de passe</Link>
+            <Link className="btn primary small" to={`/reinitialiser?token=${encodeURIComponent(devToken)}`}>{t('resetMyPasswordBtn')}</Link>
           </div>
         )}
         {error && <div className="error-text">{error}</div>}
-        <button className="btn primary block mt">Recevoir un lien</button>
-        <p className="help center mt"><Link to="/connexion">Retour à la connexion</Link></p>
+        <button className="btn primary block mt">{t('sendLinkBtn')}</button>
+        <p className="help center mt"><Link to="/connexion">{t('backToLogin')}</Link></p>
       </form>
     </div>
   );
 }
 
 export function ResetPassword() {
+  const { t } = useLang();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -231,11 +232,11 @@ export function ResetPassword() {
 
   async function submit(e) {
     e.preventDefault(); setError('');
-    if (password !== confirm) return setError('Les mots de passe ne correspondent pas.');
+    if (password !== confirm) return setError(t('passwordsNoMatch'));
     setBusy(true);
     try {
       await api.post('/auth/reset-password', { token: token.trim(), password });
-      showToast('Mot de passe mis à jour. Connectez-vous.', 'success');
+      showToast(t('passwordUpdatedToast'), 'success');
       navigate('/connexion');
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
@@ -243,20 +244,20 @@ export function ResetPassword() {
 
   return (
     <div className="container" style={{ maxWidth: 480 }}>
-      <div className="page-head center"><img className="auth-logo" src="/logo-full.png" alt="Logo MediList" width="92" height="89" /><h1>Nouveau mot de passe</h1></div>
+      <div className="page-head center"><img className="auth-logo" src="/logo-full.png" alt="Logo MediList" width="92" height="89" /><h1>{t('newPasswordTitle')}</h1></div>
       <form className="card" onSubmit={submit}>
-        <Field label="Jeton reçu" required>
+        <Field label={t('tokenReceivedLbl')} required>
           <textarea value={token} onChange={(e) => setToken(e.target.value)} style={{ minHeight: 60 }} />
         </Field>
-        <Field label="Nouveau mot de passe" required help="8 caractères minimum.">
+        <Field label={t('newPasswordLbl')} required help={t('pwdMin8')}>
           <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required minLength={8} />
         </Field>
         <PasswordStrength password={password} />
-        <Field label="Confirmer" required>
+        <Field label={t('confirmLbl')} required>
           <PasswordInput value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" required minLength={8} />
         </Field>
         {error && <div className="error-text">{error}</div>}
-        <button className="btn primary block mt" disabled={busy}>{busy ? '…' : 'Mettre à jour'}</button>
+        <button className="btn primary block mt" disabled={busy}>{busy ? '…' : t('updateBtn')}</button>
       </form>
     </div>
   );
@@ -264,6 +265,7 @@ export function ResetPassword() {
 
 // Page d'arrivée du lien de vérification d'e-mail (/verifier-email?token=…)
 export function VerifyEmail() {
+  const { t } = useLang();
   const [searchParams] = useSearchParams();
   const { refresh } = useAuth();
   const [state, setState] = useState('loading'); // loading | ok | error
@@ -274,19 +276,19 @@ export function VerifyEmail() {
     const token = searchParams.get('token');
     if (!token) {
       setState('error');
-      setMessage('Lien de vérification absent.');
+      setMessage(t('verifyLinkMissing'));
       return;
     }
     api.post('/auth/verify-email', { token })
       .then(async (r) => {
         setState('ok');
         setChanged(!!r.changed);
-        setMessage(r.message || 'Adresse e-mail vérifiée.');
+        setMessage(r.message || t('emailVerifiedFallback'));
         await refresh().catch(() => {});
       })
       .catch((e) => {
         setState('error');
-        setMessage(e.message || 'Lien invalide ou expiré.');
+        setMessage(e.message || t('linkInvalidFallback'));
       });
   }, [searchParams, refresh]);
 
@@ -295,23 +297,23 @@ export function VerifyEmail() {
       <div className="card center mt">
         {state === 'loading' && (
           <>
-            <h1>📧 Vérification…</h1>
-            <p className="muted">Confirmation de votre adresse e-mail en cours.</p>
+            <h1>{t('verifyingTitle')}</h1>
+            <p className="muted">{t('verifyingText')}</p>
           </>
         )}
         {state === 'ok' && (
           <>
-            <h1>{changed ? '✅ Adresse e-mail mise à jour' : '✅ E-mail vérifié'}</h1>
+            <h1>{changed ? t('emailUpdatedTitle') : t('emailVerifiedTitle')}</h1>
             <p>{message}</p>
-            <p className="mt"><Link className="btn primary" to="/profil">Aller à mon profil</Link></p>
+            <p className="mt"><Link className="btn primary" to="/profil">{t('goToProfileBtn')}</Link></p>
           </>
         )}
         {state === 'error' && (
           <>
-            <h1>⚠️ Lien invalide ou expiré</h1>
+            <h1>{t('linkInvalidTitle')}</h1>
             <p className="muted">{message}</p>
-            <p className="help mt">Connectez-vous, puis demandez un renvoi depuis votre profil (section Sécurité).</p>
-            <p className="mt"><Link className="btn primary" to="/connexion">Se connecter</Link></p>
+            <p className="help mt">{t('resendFromProfileHelp')}</p>
+            <p className="mt"><Link className="btn primary" to="/connexion">{t('signInBtn')}</Link></p>
           </>
         )}
       </div>

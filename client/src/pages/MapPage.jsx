@@ -11,7 +11,7 @@ import PharmacyMap from '../components/PharmacyMap.jsx';
 import { useLang } from '../i18n.jsx';
 
 export default function MapPage() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [q, setQ] = useState('');
@@ -75,11 +75,11 @@ export default function MapPage() {
   }, [localisees, q]);
 
   function locate() {
-    if (!navigator.geolocation) return showToast('Géolocalisation non disponible sur cet appareil.', 'error');
+    if (!navigator.geolocation) return showToast(t('geoUnavailableToast'), 'error');
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => { setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude }); setLocating(false); },
-      () => { setLocating(false); showToast('Position refusée : activez la géolocalisation pour vous voir sur la carte.', 'error'); },
+      () => { setLocating(false); showToast(t('geoRefusedMapToast'), 'error'); },
       { enableHighAccuracy: true, timeout: 10000 }
     );
   }
@@ -87,7 +87,7 @@ export default function MapPage() {
   return (
     <div className="container">
       <div className="page-head">
-        <div className="breadcrumb"><Link to="/">Accueil</Link> › <Link to="/pharmacies">Pharmacies</Link> › Carte</div>
+        <div className="breadcrumb"><Link to="/">{t('home')}</Link> › <Link to="/pharmacies">{t('pharmaciesTitle')}</Link> › {t('mapView')}</div>
         <h1>{t('mapTitle')}</h1>
         <p className="muted">{t('mapSubtitle')}</p>
       </div>
@@ -98,33 +98,32 @@ export default function MapPage() {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder={t('searchMapPlaceholder')}
-          aria-label="Rechercher sur la carte"
+          aria-label={t('searchMapAria')}
           style={{ flex: '1 1 260px', width: 'auto' }}
         />
         {!coords ? (
           <button type="button" className="btn primary small" onClick={locate} disabled={locating}>
-            {locating ? 'Localisation…' : t('locateMe')}
+            {locating ? t('locatingShort') : t('locateMe')}
           </button>
         ) : (
           <>
-            <span className="badge">📍 Vous êtes sur la carte</span>
-            <button type="button" className="btn ghost small" onClick={() => setCoords(null)}>✕ Masquer ma position</button>
+            <span className="badge">{t('youOnMapBadge')}</span>
+            <button type="button" className="btn ghost small" onClick={() => setCoords(null)}>{t('hideMyPositionBtn')}</button>
           </>
         )}
         <Link className="btn outline small" to="/pharmacies">{t('viewList')}</Link>
       </div>
 
       {!data ? <Loading /> : localisees.length === 0 ? (
-        <EmptyState title="Aucune pharmacie géolocalisée pour le moment">
-          Les pharmacies sans coordonnées GPS n’apparaissent pas sur la carte. Revenez bientôt, ou
-          <Link to="/pharmacies"> parcourez l’annuaire complet</Link>.
+        <EmptyState title={t('noGeoPharmacyTitle')}>
+          {t('noGeoPharmacyText1')} <Link to="/pharmacies">{t('browseDirectoryLink')}</Link>.
         </EmptyState>
       ) : (
         <>
           <p className="muted">
-            {formatNumber(visibles.length)} pharmacie(s) affichée(s) sur la carte
-            {coords ? ' · triées par proximité' : ''}
-            {pharmacies.length - localisees.length > 0 && <> — {formatNumber(pharmacies.length - localisees.length)} sans position GPS</>}
+            {formatNumber(visibles.length)} {t('displayedOnMapCount')}
+            {coords && <> · {t('sortedByProximitySuffix')}</>}
+            {pharmacies.length - localisees.length > 0 && <> — {formatNumber(pharmacies.length - localisees.length)} {t('withoutGpsSuffix')}</>}
           </p>
           <div className="map-page-layout">
             <div style={{ order: 1 }}>
@@ -139,7 +138,7 @@ export default function MapPage() {
               />
             </div>
             <div className="map-page-list" style={{ order: 2 }}>
-              {visibles.length === 0 && <EmptyState title="Aucun résultat">Essayez un autre nom ou une autre localité.</EmptyState>}
+              {visibles.length === 0 && <EmptyState title={t('noResultsTitle')}>{t('noResultsText')}</EmptyState>}
               {(coords
                 ? [...visibles].sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity))
                 : visibles).map((p) => (
@@ -152,22 +151,19 @@ export default function MapPage() {
                   <strong>🏪 {p.name}</strong> {p.isDemo === 1 && <DemoBadge />} <VerifiedBadge status={p.verificationStatus} />
                   <div className="meta mt">
                     <span className="m">📍 {[p._quartier, p._ville, p._region].filter(Boolean).join(' · ') || '—'}</span>
-                    {p.distanceKm != null && <span className="m">🧭 {String(p.distanceKm).replace('.', ',')} km</span>}
+                    {p.distanceKm != null && <span className="m">🧭 {String(p.distanceKm).replace('.', lang === 'en' ? '.' : ',')} km</span>}
                     {p.openingHours && <span className="m">🕐 {p.openingHours}</span>}
-                    {p.stats?.n > 0 && <span className="m">💰 dès {formatNumber(p.stats.min)} FCFA ({formatNumber(p.stats.n)} relevé(s))</span>}
+                    {p.stats?.n > 0 && <span className="m">💰 {t('fromSimple')} {formatNumber(p.stats.min)} FCFA ({formatNumber(p.stats.n)} {t('reportsWord')})</span>}
                   </div>
                   <div className="mt" style={{ display: 'flex', gap: 12 }}>
-                    <span className="btn primary small" onClick={(e) => { e.stopPropagation(); setFocusId(p.id); }}>🗺 Voir sur la carte</span>
-                    <Link className="btn ghost small" to={`/pharmacies/${p.id}`} onClick={(e) => e.stopPropagation()}>Fiche →</Link>
+                    <span className="btn primary small" onClick={(e) => { e.stopPropagation(); setFocusId(p.id); }}>{t('viewOnMapBtn')}</span>
+                    <Link className="btn ghost small" to={`/pharmacies/${p.id}`} onClick={(e) => e.stopPropagation()}>{t('listingShortBtn')}</Link>
                   </div>
                 </button>
               ))}
             </div>
           </div>
-          <p className="help mt">
-            💊 verte = pharmacie vérifiée, grise = vérification en cours. Les tuiles cartographiques
-            s’adaptent au thème clair/sombre du site (bouton 🌙 en haut). Dernière mise à jour de la carte : {timeAgo(new Date().toISOString())}.
-          </p>
+          <p className="help mt">{t('mapTilesHelp')} {timeAgo(new Date().toISOString())}.</p>
         </>
       )}
     </div>

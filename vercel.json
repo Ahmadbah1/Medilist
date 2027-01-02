@@ -4,7 +4,25 @@
   "buildCommand": "npm run build",
   "outputDirectory": "client/dist",
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/index.js" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/medicaments/:id",
+      "destination": "/api/index.js?_seo=medicine&id=:id"
+    },
+    {
+      "source": "/pharmacies/:id",
+      "destination": "/api/index.js?_seo=pharmacy&id=:id"
+    },
+    {
+      "source": "/prix/:id",
+      "destination": "/api/index.js?_seo=price&id=:id"
+    },
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index.js"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
   ]
 }

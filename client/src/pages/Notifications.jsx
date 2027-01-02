@@ -6,6 +6,7 @@ import { useAuth, useToast } from '../AuthContext.jsx';
 import { useAsync } from '../hooks.js';
 import { Loading, EmptyState } from '../components/ui.jsx';
 import { getPushState, subscribePush, unsubscribePush } from '../push.js';
+import { useLang } from '../i18n.jsx';
 
 const ICONS = {
   PRICE_CONFIRMED: '✓',
@@ -17,6 +18,7 @@ const ICONS = {
 };
 
 export default function Notifications() {
+  const { t } = useLang();
   const { user } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -28,7 +30,7 @@ export default function Notifications() {
     setDigestBusy(true);
     try {
       const r = await api.post('/me/digest', {});
-      showToast(r.message || 'Récapitulatif envoyé.', r.noDrops ? 'info' : 'success');
+      showToast(r.message || t('digestSentFallback'), r.noDrops ? 'info' : 'success');
       if (r.drops?.length) setTick((t) => t + 1);
     } catch (e) { showToast(e.message, 'error'); }
     finally { setDigestBusy(false); }
@@ -46,13 +48,13 @@ export default function Notifications() {
     try {
       if (pushState?.subscribed) {
         await unsubscribePush();
-        showToast('Notifications push désactivées sur cet appareil.', 'info');
+        showToast(t('pushDisabledToast'), 'info');
       } else {
         await subscribePush();
-        showToast('Notifications push activées sur cet appareil.', 'success');
+        showToast(t('pushEnabledToast'), 'success');
       }
     } catch (e) {
-      showToast(e.message || 'Action impossible.', 'error');
+      showToast(e.message || t('actionImpossible'), 'error');
     } finally {
       setPushBusy(false);
       getPushState().then(setPushState).catch(() => {});
@@ -74,7 +76,7 @@ export default function Notifications() {
   }
 
   if (!user) {
-    return <div className="container"><div className="card center mt"><p>Connectez-vous pour voir vos notifications.</p><Link className="btn primary" to="/connexion">Se connecter</Link></div></div>;
+    return <div className="container"><div className="card center mt"><p>{t('loginToSeeNotifs')}</p><Link className="btn primary" to="/connexion">{t('signInBtn')}</Link></div></div>;
   }
   if (loading && !data) return <div className="container"><Loading /></div>;
   const items = data?.notifications || [];
@@ -82,47 +84,46 @@ export default function Notifications() {
   return (
     <div className="container">
       <div className="page-head">
-        <h1>Notifications</h1>
-        <p className="muted">{data?.unread || 0} non lue(s) — limitées pour éviter le spam.</p>
+        <h1>{t('notifications')}</h1>
+        <p className="muted">{data?.unread || 0} {t('unreadLineSuffix')}</p>
       </div>
       <div className="card mb">
-        <strong>📬 Récapitulatif hebdomadaire de votre localité</strong>
+        <strong>{t('weeklyDigestTitle')}</strong>
         <p className="muted mt">
-          Les baisses de prix relevées cette semaine dans votre ville, envoyées à votre e-mail.
-          {user.cityName ? <> Votre localité : <strong>{user.cityName}</strong> — <Link to="/profil">modifier</Link>.</> : <> Renseignez votre localité dans <Link to="/profil">votre profil</Link> pour l'activer.</>}
+          {t('weeklyDigestText')}
+          {user.cityName ? <> {t('yourLocality')} <strong>{user.cityName}</strong> — <Link to="/profil">{t('editLink')}</Link>.</> : <> {t('setLocalityIntro')} <Link to="/profil">{t('yourProfile')}</Link> {t('setLocalityEnd')}</>}
         </p>
         <button type="button" className="btn primary small" onClick={sendDigest} disabled={digestBusy}>
-          {digestBusy ? 'Envoi…' : 'Recevoir le récapitulatif maintenant'}
+          {digestBusy ? t('sendingWord') : t('getDigestNow')}
         </button>
-        <p className="help mt">Un seul envoi par semaine (lundi–dimanche). Il est aussi envoyé automatiquement chaque semaine si des baisses sont relevées.</p>
+        <p className="help mt">{t('digestHelp')}</p>
       </div>
       <div className="card mb">
-        <strong>🔔 Alertes instantanées sur cet appareil (push)</strong>
+        <strong>{t('pushCardTitle')}</strong>
         <p className="muted mt">
-          Recevez les baisses de prix des médicaments suivis comme de vraies notifications,
-          même quand l'application est fermée. L'e-mail reste disponible en parallèle.
+          {t('pushCardText')}
         </p>
         {pushState === null ? (
-          <p className="help mt">Vérification de l'appareil…</p>
+          <p className="help mt">{t('checkingDevice')}</p>
         ) : !pushState.supported ? (
-          <p className="help mt">Non pris en charge par ce navigateur. Sur iPhone, installez d'abord l'app (Partager → « Sur l'écran d'accueil »), puis revenez ici pour activer les notifications.</p>
+          <p className="help mt">{t('pushUnsupported')}</p>
         ) : !pushState.configured ? (
-          <p className="help mt">Les notifications push ne sont pas encore activées sur le serveur.</p>
+          <p className="help mt">{t('pushNotConfigured')}</p>
         ) : pushState.permission === 'denied' ? (
-          <p className="help mt">Notifications bloquées dans les réglages du navigateur pour ce site. Autorisez-les, puis rechargez la page.</p>
+          <p className="help mt">{t('pushDenied')}</p>
         ) : pushState.subscribed ? (
           <>
-            <p className="help mt">✅ Activées sur cet appareil.</p>
-            <button type="button" className="btn ghost small mt" onClick={togglePush} disabled={pushBusy}>Désactiver sur cet appareil</button>
+            <p className="help mt">{t('pushEnabledLbl')}</p>
+            <button type="button" className="btn ghost small mt" onClick={togglePush} disabled={pushBusy}>{t('pushDisableBtn')}</button>
           </>
         ) : (
           <button type="button" className="btn primary small mt" onClick={togglePush} disabled={pushBusy}>
-            {pushBusy ? 'Activation…' : 'Activer les notifications push'}
+            {pushBusy ? t('activatingWord') : t('pushActivateBtn')}
           </button>
         )}
       </div>
-      <button className="btn outline small mb" onClick={markAllRead}>Tout marquer comme lu</button>
-      {items.length === 0 ? <EmptyState title="Aucune notification">Vous serez notifié des confirmations, nouveaux prix suivis, commentaires et actions de modération.</EmptyState> : (
+      <button className="btn outline small mb" onClick={markAllRead}>{t('markAllReadBtn')}</button>
+      {items.length === 0 ? <EmptyState title={t('noNotificationsTitle')}>{t('noNotificationsText')}</EmptyState> : (
         <div className="card">
           {items.map((n) => (
             <button key={n.id} className={`notif-item ${n.isRead ? '' : 'unread'}`} style={{ width: '100%', textAlign: 'left', background: 'transparent', border: 'none', borderBottom: '1px solid var(--line)', cursor: 'pointer', font: 'inherit' }} onClick={() => open(n)}>
@@ -132,7 +133,7 @@ export default function Notifications() {
                 <span style={{ display: 'block' }}>{n.message}</span>
                 <small>{timeAgo(n.createdAt)} · {n.type}</small>
               </span>
-              {!n.isRead && <span className="badge info">Nouveau</span>}
+              {!n.isRead && <span className="badge info">{t('newBadge')}</span>}
             </button>
           ))}
         </div>

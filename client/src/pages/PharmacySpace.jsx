@@ -8,8 +8,10 @@ import { useAsync } from '../hooks.js';
 import { Loading, EmptyState, Field, VerifiedBadge } from '../components/ui.jsx';
 import { GeoFields, usePharmacies } from '../components/fields.jsx';
 import PriceCard from '../components/PriceCard.jsx';
+import { useLang } from '../i18n.jsx';
 
 export default function PharmacySpace() {
+  const { t } = useLang();
   const { user, pharmacy: myPharmacy, refresh } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -21,7 +23,7 @@ export default function PharmacySpace() {
   }, [myPharmacy]);
 
   if (!user) {
-    return <div className="container"><div className="card center mt"><p>Connectez-vous pour accéder à l'espace pharmacie.</p><Link className="btn primary" to="/connexion">Se connecter</Link></div></div>;
+    return <div className="container"><div className="card center mt"><p>{t('spaceLoginRequired')}</p><Link className="btn primary" to="/connexion">{t('signInBtn')}</Link></div></div>;
   }
 
   const isPharmacyAccount = user.role === 'PHARMACY' || !!myPharmacy;
@@ -30,26 +32,26 @@ export default function PharmacySpace() {
   return (
     <div className="container">
       <div className="page-head">
-        <h1>🏪 Espace pharmacie</h1>
-        <p className="muted">Gérez votre fiche officielle et consultez vos statistiques publiques. Aucune option payante ne peut améliorer votre classement, votre Trust Score ou supprimer les prix d'autres contributeurs.</p>
+        <h1>{t('pharmacySpaceTitle')}</h1>
+        <p className="muted">{t('pharmacySpaceIntro')}</p>
       </div>
 
       {!isPharmacyAccount && !isAdmin && (
         <div className="card mb">
-          <h3>Vous ne gérez pas encore de pharmacie</h3>
-          <p className="muted">Créez une fiche (statut « vérification en cours », jamais automatique) ou partagez directement un prix : la pharmacie pourra être créée depuis ce formulaire.</p>
+          <h3>{t('notManagingTitle')}</h3>
+          <p className="muted">{t('notManagingText')}</p>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <Link className="btn primary small" to="/publier">Partager un prix</Link>
-            <button className="btn outline small" onClick={() => document.getElementById('create-pharmacy')?.scrollIntoView({ behavior: 'smooth' })}>Créer une fiche pharmacie</button>
+            <Link className="btn primary small" to="/publier">{t('sharePrice')}</Link>
+            <button className="btn outline small" onClick={() => document.getElementById('create-pharmacy')?.scrollIntoView({ behavior: 'smooth' })}>{t('createPharmacyListingBtn')}</button>
           </div>
-          <CreatePharmacy onCreated={async (id) => { await refresh(); setSelectedId(id); setTick((t) => t + 1); showToast('Fiche créée en attente de vérification.', 'success'); }} />
+          <CreatePharmacy onCreated={async (id) => { await refresh(); setSelectedId(id); setTick((t) => t + 1); showToast(t('listingCreatedPendingToast'), 'success'); }} />
         </div>
       )}
 
       {(isPharmacyAccount || isAdmin) && (
         <>
           <PharmacyPicker selectedId={selectedId} onSelect={setSelectedId} myPharmacy={myPharmacy} isAdmin={isAdmin} />
-          {selectedId ? <PharmacyManage key={`${selectedId}-${tick}`} pharmacyId={selectedId} onChanged={() => setTick((t) => t + 1)} /> : <EmptyState title="Aucune pharmacie sélectionnée" />}
+          {selectedId ? <PharmacyManage key={`${selectedId}-${tick}`} pharmacyId={selectedId} onChanged={() => setTick((t) => t + 1)} /> : <EmptyState title={t('noPharmacySelected')} />}
           <div id="create-pharmacy">
             <CreatePharmacy onCreated={async (id) => { await refresh(); setSelectedId(id); setTick((t) => t + 1); }} />
           </div>
@@ -60,6 +62,7 @@ export default function PharmacySpace() {
 }
 
 function PharmacyPicker({ selectedId, onSelect, myPharmacy, isAdmin }) {
+  const { t, lang } = useLang();
   const pharmacies = usePharmacies(null);
   const [adminPharmacies, setAdminPharmacies] = useState([]);
   const { showToast } = useToast();
@@ -75,28 +78,28 @@ function PharmacyPicker({ selectedId, onSelect, myPharmacy, isAdmin }) {
   async function verify(status) {
     if (!selectedId) return;
     try {
-      const notes = prompt('Motif / notes de vérification (facultatif) :') || '';
+      const notes = prompt(t('verificationNotesPrompt')) || '';
       await api.post(`/pharmacies/${selectedId}/verification`, { status, notes });
-      showToast(`Vérification mise à jour : ${status}`);
+      showToast(lang === 'en' ? `Verification updated: ${status}` : `Vérification mise à jour : ${status}`);
       onSelect(selectedId);
     } catch (e) { showToast(e.message, 'error'); }
   }
 
   return (
     <div className="card mb">
-      <Field label="Pharmacie gérée">
+      <Field label={t('managedPharmacyLbl')}>
         <select value={selectedId || ''} onChange={(e) => onSelect(e.target.value ? Number(e.target.value) : null)}>
-          <option value="">— Choisir —</option>
-          {options.map((p) => <option key={p.id} value={p.id}>{p.name} {myPharmacy && Number(myPharmacy.pharmacyId) === Number(p.id) ? '(la vôtre)' : ''}</option>)}
+          <option value="">{t('choose')}</option>
+          {options.map((p) => <option key={p.id} value={p.id}>{p.name} {myPharmacy && Number(myPharmacy.pharmacyId) === Number(p.id) ? t('yourPharmacySuffix') : ''}</option>)}
         </select>
       </Field>
       {isAdmin && selectedId && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
-          <span className="muted small">Vérification (admin) :</span>
-          <button className="btn ghost small" onClick={() => verify('VERIFIED')}>Valider</button>
-          <button className="btn ghost small" onClick={() => verify('REJECTED')}>Rejeter</button>
-          <button className="btn ghost small" onClick={() => verify('SUSPENDED')}>Suspendre</button>
-          <button className="btn ghost small" onClick={() => verify('PENDING')}>En attente</button>
+          <span className="muted small">{t('adminVerificationLbl')}</span>
+          <button className="btn ghost small" onClick={() => verify('VERIFIED')}>{t('validateBtn')}</button>
+          <button className="btn ghost small" onClick={() => verify('REJECTED')}>{t('rejectBtn')}</button>
+          <button className="btn ghost small" onClick={() => verify('SUSPENDED')}>{t('suspendBtn')}</button>
+          <button className="btn ghost small" onClick={() => verify('PENDING')}>{t('statusPending')}</button>
         </div>
       )}
     </div>
@@ -104,6 +107,7 @@ function PharmacyPicker({ selectedId, onSelect, myPharmacy, isAdmin }) {
 }
 
 function PharmacyManage({ pharmacyId, onChanged }) {
+  const { t } = useLang();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [tab, setTab] = useState('fiche');
@@ -117,7 +121,7 @@ function PharmacyManage({ pharmacyId, onChanged }) {
   }, [pharmacyId]);
 
   if (loading && !data) return <Loading />;
-  if (!data?.detail?.pharmacy) return <EmptyState title="Pharmacie introuvable ou accès refusé" />;
+  if (!data?.detail?.pharmacy) return <EmptyState title={t('pharmacyAccessDeniedTitle')} />;
 
   const p = data.detail.pharmacy;
   const stats = data.stats;
@@ -126,11 +130,11 @@ function PharmacyManage({ pharmacyId, onChanged }) {
     <>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <h2 style={{ margin: 0 }}><Link to={`/pharmacies/${p.id}`}>{p.name}</Link> <VerifiedBadge status={p.verificationStatus} /></h2>
-        <Link className="btn ghost small" to={`/pharmacies/${p.id}`}>Page publique</Link>
+        <Link className="btn ghost small" to={`/pharmacies/${p.id}`}>{t('publicPageBtn')}</Link>
       </div>
       <div className="tabs mt">
-        {['fiche', 'photos', 'stats', 'prix', 'membres', 'signalements'].map((t) => (
-          <button key={t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}</button>
+        {[['fiche', t('tabListing')], ['photos', t('tabPhotos')], ['stats', t('tabStats')], ['prix', t('tabPrices')], ['membres', t('tabMembers')], ['signalements', t('tabReports')]].map(([k, label]) => (
+          <button key={k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{label}</button>
         ))}
       </div>
 
@@ -139,19 +143,19 @@ function PharmacyManage({ pharmacyId, onChanged }) {
         stats ? (
           <div className="card">
             <div className="stat-grid">
-              <div className="kpi"><div className="n">{formatNumber(stats.activePrices)}</div><div className="l">Prix actifs associés</div></div>
-              <div className="kpi"><div className="n">{formatNumber(stats.confirmations)}</div><div className="l">Confirmations reçues</div></div>
-              <div className="kpi"><div className="n">{stats.avgTrust}</div><div className="l">Trust moyen indicatif</div></div>
-              <div className="kpi"><div className="n">{formatNumber(stats.totalReports)}</div><div className="l">Total relevés</div></div>
+              <div className="kpi"><div className="n">{formatNumber(stats.activePrices)}</div><div className="l">{t('statActivePrices')}</div></div>
+              <div className="kpi"><div className="n">{formatNumber(stats.confirmations)}</div><div className="l">{t('statConfirmationsReceived')}</div></div>
+              <div className="kpi"><div className="n">{stats.avgTrust}</div><div className="l">{t('statAvgTrust')}</div></div>
+              <div className="kpi"><div className="n">{formatNumber(stats.totalReports)}</div><div className="l">{t('statTotalReports')}</div></div>
             </div>
-            <p className="help mt">Ces statistiques ne modifient ni le classement ni les Trust Scores. Une pharmacie ne peut pas confirmer ses propres relevés.</p>
+            <p className="help mt">{t('statsNoEffectHelp')}</p>
           </div>
-        ) : <EmptyState title="Statistiques indisponibles">Seuls les membres autorisés peuvent voir le détail privé.</EmptyState>
+        ) : <EmptyState title={t('statsUnavailableTitle')}>{t('statsUnavailableText')}</EmptyState>
       )}
       {tab === 'prix' && (
         <div className="grid">
-          {(data.detail.prices || []).length === 0 ? <EmptyState>Aucun prix associé</EmptyState> : (data.detail.prices || []).map((r) => <PriceCard key={r.id} report={r} compact />)}
-          <Link className="btn primary" to={`/publier?pharmacyId=${p.id}`}>+ Partager un prix pour cette pharmacie</Link>
+          {(data.detail.prices || []).length === 0 ? <EmptyState>{t('noAssociatedPrice')}</EmptyState> : (data.detail.prices || []).map((r) => <PriceCard key={r.id} report={r} compact />)}
+          <Link className="btn primary" to={`/publier?pharmacyId=${p.id}`}>{t('sharePriceForPharmacyBtn')}</Link>
         </div>
       )}
       {tab === 'photos' && <PharmacyPhotos pharmacyId={p.id} onChanged={onChanged} />}
@@ -162,6 +166,7 @@ function PharmacyManage({ pharmacyId, onChanged }) {
 }
 
 function EditPharmacy({ pharmacy, city, region, neighborhood, onSaved }) {
+  const { t } = useLang();
   const { showToast } = useToast();
   const [form, setForm] = useState({
     name: pharmacy.name || '', address: pharmacy.address || '', phone: pharmacy.phone || '', email: pharmacy.email || '',
@@ -177,14 +182,14 @@ function EditPharmacy({ pharmacy, city, region, neighborhood, onSaved }) {
 
   // Position exacte de la pharmacie en un clic (personnel sur place) : remplit les champs ci-dessous
   function fillMyPosition() {
-    if (!navigator.geolocation) { showToast('Géolocalisation non disponible sur cet appareil.'); return; }
+    if (!navigator.geolocation) { showToast(t('geoUnavailableToast')); return; }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         set('latitude', pos.coords.latitude.toFixed(6));
         set('longitude', pos.coords.longitude.toFixed(6));
-        showToast('Position récupérée — cliquez sur « Enregistrer la fiche » pour la conserver.', 'success');
+        showToast(t('positionRetrievedSaveToast'), 'success');
       },
-      () => showToast('Position refusée : saisissez les coordonnées manuellement.')
+      () => showToast(t('geoRefusedManualToast'))
     );
   }
 
@@ -192,37 +197,38 @@ function EditPharmacy({ pharmacy, city, region, neighborhood, onSaved }) {
     e.preventDefault(); setError('');
     try {
       await api.put(`/pharmacies/${pharmacy.id}`, { ...form, latitude: form.latitude === '' ? null : Number(form.latitude), longitude: form.longitude === '' ? null : Number(form.longitude), cityId, neighborhoodId, regionId });
-      showToast('Fiche mise à jour.', 'success');
+      showToast(t('listingUpdatedToast'), 'success');
       onSaved?.();
     } catch (err) { setError(err.message); }
   }
 
   return (
     <form className="card" onSubmit={submit}>
-      <h3>Informations officielles</h3>
-      <Field label="Nom"><input value={form.name} onChange={(e) => set('name', e.target.value)} /></Field>
+      <h3>{t('officialInfoTitle')}</h3>
+      <Field label={t('nameFieldLbl')}><input value={form.name} onChange={(e) => set('name', e.target.value)} /></Field>
       <GeoFields regionId={regionId} cityId={cityId} neighborhoodId={neighborhoodId} onChange={(v) => { if (v.regionId !== undefined) setRegionId(v.regionId); if (v.cityId !== undefined) setCityId(v.cityId); if (v.neighborhoodId !== undefined) setNeighborhoodId(v.neighborhoodId); }} />
-      <Field label="Adresse"><input value={form.address} onChange={(e) => set('address', e.target.value)} /></Field>
+      <Field label={t('addressLbl')}><input value={form.address} onChange={(e) => set('address', e.target.value)} /></Field>
       <div className="field-row">
-        <Field label="Téléphone"><input value={form.phone} onChange={(e) => set('phone', e.target.value)} /></Field>
-        <Field label="E-mail"><input value={form.email} onChange={(e) => set('email', e.target.value)} /></Field>
+        <Field label={t('phoneLbl')}><input value={form.phone} onChange={(e) => set('phone', e.target.value)} /></Field>
+        <Field label={t('emailLbl')}><input value={form.email} onChange={(e) => set('email', e.target.value)} /></Field>
       </div>
       <div className="field-row">
-        <Field label="Latitude (facultatif)" help="Permet aux citoyens de trouver la pharmacie « autour d'eux » (GPS)."><input value={form.latitude} onChange={(e) => set('latitude', e.target.value)} inputMode="decimal" /></Field>
-        <Field label="Longitude (facultatif)"><input value={form.longitude} onChange={(e) => set('longitude', e.target.value)} inputMode="decimal" /></Field>
+        <Field label={t('latitudeOptionalLbl')} help={t('latitudeHelp')}><input value={form.latitude} onChange={(e) => set('latitude', e.target.value)} inputMode="decimal" /></Field>
+        <Field label={t('longitudeOptionalLbl')}><input value={form.longitude} onChange={(e) => set('longitude', e.target.value)} inputMode="decimal" /></Field>
       </div>
-      <button type="button" className="btn outline small" onClick={fillMyPosition}>📍 Utiliser ma position actuelle</button>
-      <Field label="Horaires d'ouverture"><input value={form.openingHours} onChange={(e) => set('openingHours', e.target.value)} placeholder="Ex. Lun–Sam 08h–20h" /></Field>
-      <Field label="Jours fériés & horaires spéciaux" help="Affiché sur la fiche publique (ex. « Fériés : 09h–13h », « Fermé le 1er janvier »)."><textarea rows={2} value={form.openingHoursSpecial} onChange={(e) => set('openingHoursSpecial', e.target.value)} placeholder="Ex. Jours fériés : 09h–13h · 25 décembre : fermé" /></Field>
-      <Field label="Description"><textarea value={form.description} onChange={(e) => set('description', e.target.value)} /></Field>
+      <button type="button" className="btn outline small" onClick={fillMyPosition}>{t('useMyPositionBtn')}</button>
+      <Field label={t('openingHoursLbl')}><input value={form.openingHours} onChange={(e) => set('openingHours', e.target.value)} placeholder={t('openingHoursPlaceholder')} /></Field>
+      <Field label={t('holidaysHoursLbl')} help={t('holidaysHoursHelp')}><textarea rows={2} value={form.openingHoursSpecial} onChange={(e) => set('openingHoursSpecial', e.target.value)} placeholder={t('holidaysHoursPlaceholder')} /></Field>
+      <Field label={t('descriptionLbl')}><textarea value={form.description} onChange={(e) => set('description', e.target.value)} /></Field>
       {error && <div className="error-text">{error}</div>}
-      <button className="btn primary mt">Enregistrer la fiche</button>
+      <button className="btn primary mt">{t('saveListingBtn')}</button>
     </form>
   );
 }
 
 
 function PharmacyPhotos({ pharmacyId, onChanged }) {
+  const { t } = useLang();
   const { showToast } = useToast();
   const [tick, setTick] = useState(0);
   const { data, loading } = useAsync(() => api.get(`/pharmacies/${pharmacyId}/photos`), [pharmacyId, tick]);
@@ -247,7 +253,7 @@ function PharmacyPhotos({ pharmacyId, onChanged }) {
       } else {
         await api.post(`/pharmacies/${pharmacyId}/photos`, { type, externalUrl: externalUrl.trim(), caption: caption.trim() || undefined });
       }
-      showToast('Photo ajoutée à la fiche publique.', 'success');
+      showToast(t('photoAddedToast'), 'success');
       setExternalUrl(''); setCaption(''); setFile(null);
       setTick((t) => t + 1);
       onChanged?.();
@@ -258,7 +264,7 @@ function PharmacyPhotos({ pharmacyId, onChanged }) {
   async function remove(photoId) {
     try {
       await api.del(`/pharmacies/${pharmacyId}/photos/${photoId}`);
-      showToast('Photo retirée.');
+      showToast(t('photoRemovedToast'));
       setTick((t) => t + 1);
       onChanged?.();
     } catch (e) { showToast(e.message, 'error'); }
@@ -267,43 +273,39 @@ function PharmacyPhotos({ pharmacyId, onChanged }) {
   return (
     <div>
       <div className="card mb">
-        <h3>📸 Photos visibles sur la fiche publique</h3>
+        <h3>{t('floorPhotosTitle')}</h3>
         {loading ? <Loading /> : photos.length === 0 ? (
-          <p className="muted">Aucune photo pour le moment — ajoutez la devanture de la pharmacie ci-dessous.</p>
+          <p className="muted">{t('noPhotoYetText')}</p>
         ) : (
           <div className="pharmacy-gallery">
             {photos.map((ph) => (
               <figure key={ph.id}>
-                <img src={ph.url} alt={ph.caption || 'Photo de la pharmacie'} loading="lazy" />
-                <figcaption>{ph.type === 'FRONT' ? '🏪 Devanture' : ph.type === 'INTERIOR' ? '🧴 Intérieur' : '📷 Photo'}{ph.caption ? ` — ${ph.caption}` : ''}{ph.source === 'url' ? ' · web (Google Maps)' : ''}</figcaption>
-                <button type="button" className="btn ghost small mt" onClick={() => remove(ph.id)}>Retirer</button>
+                <img src={ph.url} alt={ph.caption || t('pharmacyPhotoAlt')} loading="lazy" />
+                <figcaption>{ph.type === 'FRONT' ? t('photoFrontLbl') : ph.type === 'INTERIOR' ? t('photoInteriorLbl') : t('photoGenericLbl')}{ph.caption ? ` — ${ph.caption}` : ''}{ph.source === 'url' ? ' · web (Google Maps)' : ''}</figcaption>
+                <button type="button" className="btn ghost small mt" onClick={() => remove(ph.id)}>{t('removeBtn')}</button>
               </figure>
             ))}
           </div>
         )}
       </div>
       <form className="card" onSubmit={add}>
-        <h3>Ajouter une photo</h3>
-        <p className="help">
-          Deux possibilités : <strong>téléverser un fichier</strong> (JPG/PNG/WebP), ou <strong>coller l’URL d’une photo
-          existante</strong> — par exemple la photo de la fiche Google Maps de la pharmacie (clic droit sur la photo →
-          « Copier l’adresse de l’image »). Les administrateurs peuvent aussi ajouter ces visuels.
-        </p>
+        <h3>{t('addPhotoTitle')}</h3>
+        <p className="help">{t('addPhotoHelp1')} <strong>{t('addPhotoHelpBold1')}</strong> {t('addPhotoHelp2')} <strong>{t('addPhotoHelpBold2')}</strong> {t('addPhotoHelp3')}</p>
         <div className="field-row">
-          <Field label="Type de photo">
+          <Field label={t('photoTypeLbl')}>
             <select value={type} onChange={(e) => setType(e.target.value)}>
-              <option value="FRONT">🏪 Devanture</option>
-              <option value="INTERIOR">🧴 Intérieur / rayon</option>
-              <option value="OTHER">📷 Autre</option>
+              <option value="FRONT">{t('photoFrontLbl')}</option>
+              <option value="INTERIOR">{t('photoInteriorOpt')}</option>
+              <option value="OTHER">{t('photoOtherOpt')}</option>
             </select>
           </Field>
-          <Field label="Légende (optionnel)"><input value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={200} placeholder="Ex. Entrée principale" /></Field>
+          <Field label={t('captionOptionalLbl')}><input value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={200} placeholder={t('captionPlaceholder')} /></Field>
         </div>
-        <Field label="Fichier photo (téléversement)"><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] || null)} /></Field>
-        <Field label="… ou URL d’une photo (Google Maps / web)"><input value={externalUrl} onChange={(e) => setExternalUrl(e.target.value)} placeholder="https://…" /></Field>
+        <Field label={t('photoFileLbl')}><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] || null)} /></Field>
+        <Field label={t('photoUrlLbl')}><input value={externalUrl} onChange={(e) => setExternalUrl(e.target.value)} placeholder="https://…" /></Field>
         {error && <div className="error-text">{error}</div>}
         <button className="btn primary small mt" disabled={busy || (!file && !externalUrl.trim())}>
-          {busy ? 'Envoi…' : '📷 Ajouter la photo'}
+          {busy ? t('sendingWord') : t('addPhotoBtn')}
         </button>
       </form>
     </div>
@@ -311,6 +313,7 @@ function PharmacyPhotos({ pharmacyId, onChanged }) {
 }
 
 function Members({ pharmacyId, members, onChanged }) {
+  const { t } = useLang();
   const { showToast } = useToast();
   const [username, setUsername] = useState('');
   const [role, setRole] = useState('STAFF');
@@ -318,7 +321,7 @@ function Members({ pharmacyId, members, onChanged }) {
   async function add() {
     try {
       await api.post(`/pharmacies/${pharmacyId}/members`, { username: username.trim(), role });
-      showToast('Membre ajouté.', 'success');
+      showToast(t('memberAddedToast'), 'success');
       setUsername('');
       onChanged?.();
     } catch (e) { showToast(e.message, 'error'); }
@@ -326,41 +329,43 @@ function Members({ pharmacyId, members, onChanged }) {
 
   return (
     <div className="card">
-      <h3>Membres de la pharmacie</h3>
+      <h3>{t('membersTitle')}</h3>
       {members.map((m) => (
         <div key={m.id} className="notif-item">
           <span style={{ flex: 1 }}><Link to={`/utilisateurs/${m.userId}`}>{m.username}</Link> <span className="badge">{m.role}</span> <span className="badge">{m.status}</span></span>
-          <button className="btn ghost small" onClick={async () => { try { await api.del(`/pharmacies/${pharmacyId}/members/${m.id}`); onChanged?.(); } catch (e) { showToast(e.message, 'error'); } }}>Retirer</button>
+          <button className="btn ghost small" onClick={async () => { try { await api.del(`/pharmacies/${pharmacyId}/members/${m.id}`); onChanged?.(); } catch (e) { showToast(e.message, 'error'); } }}>{t('removeBtn')}</button>
         </div>
       ))}
       <div className="divider" />
       <div className="field-row">
-        <Field label="Nom d'utilisateur"><input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="ex. pharmacienne" /></Field>
-        <Field label="Rôle">
+        <Field label={t('usernameLbl')}><input value={username} onChange={(e) => setUsername(e.target.value)} placeholder={t('usernamePharmacyPlaceholder')} /></Field>
+        <Field label={t('thRole')}>
           <select value={role} onChange={(e) => setRole(e.target.value)}>
             <option value="OWNER">OWNER</option><option value="MANAGER">MANAGER</option><option value="STAFF">STAFF</option>
           </select>
         </Field>
       </div>
-      <button className="btn outline small mt" onClick={add}>Ajouter un membre</button>
+      <button className="btn outline small mt" onClick={add}>{t('addMemberBtn')}</button>
     </div>
   );
 }
 
 function PharmacyReports({ pharmacyId }) {
+  const { t } = useLang();
   const { data, loading } = useAsync(() => api.get(`/moderation/dashboard`).catch(() => null), []);
   // Les signalements sont traités dans l'espace modération ; ici on renvoie vers la file filtrée.
   return (
     <div className="card">
-      <h3>Signalements concernant cette pharmacie</h3>
-      <p className="muted">Les signalements sont examinés par la modération (aucune sanction automatique). Consultez la file de modération — un signalement ne diminue jamais automatiquement un Trust Score.</p>
-      <Link className="btn outline small" to="/moderation">Ouvrir la modération</Link>
-      <p className="help mt">Pharmacie #{pharmacyId}</p>
+      <h3>{t('reportsAboutPharmacyTitle')}</h3>
+      <p className="muted">{t('reportsAboutPharmacyText')}</p>
+      <Link className="btn outline small" to="/moderation">{t('openModerationBtn')}</Link>
+      <p className="help mt">{t('pharmacyWord')} #{pharmacyId}</p>
     </div>
   );
 }
 
 function CreatePharmacy({ onCreated }) {
+  const { t } = useLang();
   const { showToast } = useToast();
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
@@ -374,14 +379,14 @@ function CreatePharmacy({ onCreated }) {
   const [error, setError] = useState('');
 
   function fillMyPosition() {
-    if (!navigator.geolocation) { showToast('Géolocalisation non disponible sur cet appareil.'); return; }
+    if (!navigator.geolocation) { showToast(t('geoUnavailableToast')); return; }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setLatitude(pos.coords.latitude.toFixed(6));
         setLongitude(pos.coords.longitude.toFixed(6));
-        showToast('Position récupérée dans le formulaire.', 'success');
+        showToast(t('positionRetrievedFormToast'), 'success');
       },
-      () => showToast('Position refusée : saisissez les coordonnées manuellement.')
+      () => showToast(t('geoRefusedManualToast'))
     );
   }
 
@@ -389,30 +394,30 @@ function CreatePharmacy({ onCreated }) {
     e.preventDefault(); setError('');
     try {
       const r = await api.post('/pharmacies', { name: name.trim(), address: address.trim() || null, cityId, neighborhoodId, phone: phone.trim() || null, openingHours: openingHours.trim() || null, latitude: latitude === '' ? null : Number(latitude), longitude: longitude === '' ? null : Number(longitude) });
-      showToast('Fiche créée en attente de vérification. Aucun classement préférentiel ne peut être acheté.', 'success');
+      showToast(t('createListingCreatedToast'), 'success');
       onCreated?.(r.id);
     } catch (err) { setError(err.message); }
   }
 
   return (
     <form className="card mt" onSubmit={submit} id="create-pharmacy-form">
-      <h3>Créer une fiche pharmacie</h3>
-      <p className="help">La vérification est indépendante du Trust Score des prix. Statut initial : en attente de vérification.</p>
-      <Field label="Nom de la pharmacie" required><input value={name} onChange={(e) => setName(e.target.value)} required /></Field>
+      <h3>{t('createPharmacyListingBtn')}</h3>
+      <p className="help">{t('createListingHelp')}</p>
+      <Field label={t('pharmacyNameLbl')} required><input value={name} onChange={(e) => setName(e.target.value)} required /></Field>
       <GeoFields regionId={regionId} cityId={cityId} neighborhoodId={neighborhoodId} onChange={(v) => { if (v.regionId !== undefined) setRegionId(v.regionId); if (v.cityId !== undefined) setCityId(v.cityId); if (v.neighborhoodId !== undefined) setNeighborhoodId(v.neighborhoodId); }} />
-      <Field label="Adresse"><input value={address} onChange={(e) => setAddress(e.target.value)} /></Field>
+      <Field label={t('addressLbl')}><input value={address} onChange={(e) => setAddress(e.target.value)} /></Field>
       <div className="field-row">
-        <Field label="Téléphone"><input value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
-        <Field label="Horaires"><input value={openingHours} onChange={(e) => setOpeningHours(e.target.value)} /></Field>
+        <Field label={t('phoneLbl')}><input value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
+        <Field label={t('hoursShortLbl')}><input value={openingHours} onChange={(e) => setOpeningHours(e.target.value)} /></Field>
       </div>
       <div className="field-row">
-        <Field label="Latitude (facultatif)" help="Pour apparaître dans « Autour de moi » (GPS)."><input value={latitude} onChange={(e) => setLatitude(e.target.value)} inputMode="decimal" /></Field>
-        <Field label="Longitude (facultatif)"><input value={longitude} onChange={(e) => setLongitude(e.target.value)} inputMode="decimal" /></Field>
+        <Field label={t('latitudeOptionalLbl')} help={t('latitudeHelpCreate')}><input value={latitude} onChange={(e) => setLatitude(e.target.value)} inputMode="decimal" /></Field>
+        <Field label={t('longitudeOptionalLbl')}><input value={longitude} onChange={(e) => setLongitude(e.target.value)} inputMode="decimal" /></Field>
       </div>
-      <button type="button" className="btn outline small" onClick={fillMyPosition}>📍 Utiliser ma position actuelle</button>
+      <button type="button" className="btn outline small" onClick={fillMyPosition}>{t('useMyPositionBtn')}</button>
       {error && <div className="error-text">{error}</div>}
-      <button className="btn primary mt">Créer la fiche</button>
-      <span className="help" style={{ marginLeft: 8 }}>Prix indicatifs seulement — aucun prix n'est créé ici.</span>
+      <button className="btn primary mt">{t('createListingBtn')}</button>
+      <span className="help" style={{ marginLeft: 8 }}>{t('indicativePricesOnly')}</span>
       <span className="hidden">{formatPrice(0)}</span>
     </form>
   );

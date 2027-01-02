@@ -1,11 +1,13 @@
 // Boîte de dialogue de signalement (/posts, /comments, /prices, /users, /pharmacies)
 import { useState } from 'react';
-import { api, REASON_LABELS } from '../api.js';
+import { api, reasonEntries } from '../api.js';
+import { useLang } from '../i18n.jsx';
 import { useAuth } from '../AuthContext.jsx';
 import { useNavigate } from 'react-router-dom';
 import { Modal, Field } from './ui.jsx';
 
 export default function ReportModal({ targetType, targetId, onClose }) {
+  const { t } = useLang();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [reason, setReason] = useState('FALSE_PRICE');
@@ -20,7 +22,7 @@ export default function ReportModal({ targetType, targetId, onClose }) {
     try {
       await api.post('/reports', { targetType, targetId, reason, description });
       onClose?.();
-      alert('Signalement envoyé. Il sera examiné par la modération. Il ne modifie pas automatiquement le Trust Score.');
+      alert(t('reportSentMsg'));
     } catch (e) {
       setError(e.message);
     } finally {
@@ -29,18 +31,18 @@ export default function ReportModal({ targetType, targetId, onClose }) {
   }
 
   return (
-    <Modal title="Signaler" onClose={onClose}>
-      <p className="muted small">Un signalement ne constitue pas une preuve automatique. Il est examiné par la modération.</p>
-      <Field label="Motif">
+    <Modal title={t('reportTitle')} onClose={onClose}>
+      <p className="muted small">{t('reportInfo')}</p>
+      <Field label={t('reasonLbl')}>
         <select value={reason} onChange={(e) => setReason(e.target.value)}>
-          {Object.entries(REASON_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          {reasonEntries().map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
       </Field>
-      <Field label="Description (facultatif)">
+      <Field label={t('descriptionOptional')}>
         <textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} />
       </Field>
       {error && <div className="error-text">{error}</div>}
-      <button className="btn danger block" onClick={submit} disabled={busy}>Envoyer le signalement</button>
+      <button className="btn danger block" onClick={submit} disabled={busy}>{t('sendReport')}</button>
     </Modal>
   );
 }

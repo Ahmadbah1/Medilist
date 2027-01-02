@@ -160,11 +160,11 @@ export default function Layout({ children }) {
               <div><Link to="/">{t('home')}</Link> · <Link to="/rechercher">{t('searchNav')}</Link> · <Link to="/communaute">{t('community')}</Link></div>
               <div><Link to="/publier">{t('sharePrice')}</Link> · <Link to="/pharmacies">Pharmacies</Link> · <Link to="/carte">{t('map')}</Link></div>
               <div><Link to="/conditions">{t('terms')}</Link></div>
-              {user && <div><Link to="/profil">{t('profile')}</Link> · <a href="#logout" onClick={(e) => { e.preventDefault(); doLogout(); }}>Déconnexion</a></div>}
+              {user && <div><Link to="/profil">{t('profile')}</Link> · <a href="#logout" onClick={(e) => { e.preventDefault(); doLogout(); }}>{t('logoutBtn')}</a></div>}
             </div>
           </div>
           <div className="divider" />
-          <div>© {new Date().getFullYear()} MediList — données communautaires, trust score indicatif, sans valeur certificative ni médicale.</div>
+          <div>© {new Date().getFullYear()} MediList — {t('footerDisclaimer')}</div>
         </div>
       </footer>
 

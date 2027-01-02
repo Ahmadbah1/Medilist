@@ -68,13 +68,25 @@ export const api = {
 };
 
 // --- Helpers d'affichage -----------------------------------------------------
+// Langue courante (mémorisée par le fournisseur i18n sous 'ml-lang') :
+// les libellés et formats suivent le choix FR/EN sans rechargement.
+export function currentLang() {
+  try {
+    return localStorage.getItem('ml-lang') === 'en' ? 'en' : 'fr';
+  } catch {
+    return 'fr';
+  }
+}
+function loc() {
+  return currentLang() === 'en' ? 'en-GB' : 'fr-FR';
+}
 export function formatPrice(value) {
   if (value === null || value === undefined || isNaN(Number(value))) return '—';
-  return Number(value).toLocaleString('fr-FR') + ' FCFA';
+  return Number(value).toLocaleString(loc()) + ' FCFA';
 }
 
 export function formatNumber(value) {
-  return Number(value || 0).toLocaleString('fr-FR');
+  return Number(value || 0).toLocaleString(loc());
 }
 
 export function timeAgo(iso) {
@@ -82,44 +94,47 @@ export function timeAgo(iso) {
   const then = new Date(iso).getTime();
   const diff = Date.now() - then;
   const min = Math.floor(diff / 60000);
-  if (min < 1) return "à l'instant";
-  if (min < 60) return `il y a ${min} min`;
+  const en = currentLang() === 'en';
+  if (min < 1) return en ? 'just now' : "à l'instant";
+  if (min < 60) return en ? `${min} min ago` : `il y a ${min} min`;
   const h = Math.floor(min / 60);
-  if (h < 24) return `il y a ${h} h`;
+  if (h < 24) return en ? `${h} h ago` : `il y a ${h} h`;
   const d = Math.floor(h / 24);
-  if (d < 30) return `il y a ${d} j`;
+  if (d < 30) return en ? `${d} d ago` : `il y a ${d} j`;
   const m = Math.floor(d / 30);
-  if (m < 12) return `il y a ${m} mois`;
-  return `il y a ${Math.floor(m / 12)} an(s)`;
+  if (m < 12) return en ? `${m} months ago` : `il y a ${m} mois`;
+  return en ? `${Math.floor(m / 12)} year(s) ago` : `il y a ${Math.floor(m / 12)} an(s)`;
 }
 
 export function formatDate(iso) {
   if (!iso) return '—';
   try {
-    return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+    return new Date(iso).toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: 'numeric' });
   } catch {
     return iso;
   }
 }
 
 export function freshnessInfo(key) {
+  const en = currentLang() === 'en';
   return {
-    recent: { label: '● récent', cls: 'recent' },
-    ancien: { label: '● ancien', cls: 'ancien' },
-    verification: { label: '● nécessite une vérification', cls: 'verification' }
+    recent: { label: en ? '● recent' : '● récent', cls: 'recent' },
+    ancien: { label: en ? '● old' : '● ancien', cls: 'ancien' },
+    verification: { label: en ? '● needs verification' : '● nécessite une vérification', cls: 'verification' }
   }[key] || { label: '—', cls: '' };
 }
 
 export function trustInfo(key) {
+  const en = currentLang() === 'en';
   return {
-    FORTE: { label: 'Forte confiance', cls: 'FORTE' },
-    BONNE: { label: 'Bonne confiance', cls: 'BONNE' },
-    MODEREE: { label: 'Confiance modérée', cls: 'MODEREE' },
-    FAIBLE: { label: 'Faible confiance', cls: 'FAIBLE' }
-  }[key] || { label: 'Non évalué', cls: 'FAIBLE' };
+    FORTE: { label: en ? 'High trust' : 'Forte confiance', cls: 'FORTE' },
+    BONNE: { label: en ? 'Good trust' : 'Bonne confiance', cls: 'BONNE' },
+    MODEREE: { label: en ? 'Moderate trust' : 'Confiance modérée', cls: 'MODEREE' },
+    FAIBLE: { label: en ? 'Low trust' : 'Faible confiance', cls: 'FAIBLE' }
+  }[key] || { label: en ? 'Not rated' : 'Non évalué', cls: 'FAIBLE' };
 }
 
-export const ROLE_LABELS = {
+const ROLE_LABELS_FR = {
   MEMBER: 'Membre',
   TRUSTED_CONTRIBUTOR: 'Contributeur de confiance',
   HEALTH_PROFESSIONAL: 'Professionnel de santé vérifié',
@@ -128,8 +143,23 @@ export const ROLE_LABELS = {
   ADMIN: 'Administrateur',
   SUPER_ADMIN: 'Super-admin'
 };
+const ROLE_LABELS_EN = {
+  MEMBER: 'Member',
+  TRUSTED_CONTRIBUTOR: 'Trusted contributor',
+  HEALTH_PROFESSIONAL: 'Verified health professional',
+  PHARMACY: 'Pharmacy',
+  MODERATOR: 'Moderator',
+  ADMIN: 'Administrator',
+  SUPER_ADMIN: 'Super-admin'
+};
+export function roleLabels() {
+  return currentLang() === 'en' ? ROLE_LABELS_EN : ROLE_LABELS_FR;
+}
+export function roleLabel(role) {
+  return roleLabels()[role] || role;
+}
 
-export const REASON_LABELS = {
+const REASON_LABELS_FR = {
   FALSE_PRICE: 'Prix faux',
   OUTDATED_INFORMATION: 'Information obsolète',
   WRONG_MEDICINE: 'Mauvais médicament',
@@ -141,3 +171,24 @@ export const REASON_LABELS = {
   DUPLICATE: 'Doublon',
   OTHER: 'Autre'
 };
+const REASON_LABELS_EN = {
+  FALSE_PRICE: 'False price',
+  OUTDATED_INFORMATION: 'Outdated information',
+  WRONG_MEDICINE: 'Wrong medicine',
+  WRONG_PHARMACY: 'Wrong pharmacy',
+  SPAM: 'Spam',
+  FRAUD: 'Fraud',
+  HARASSMENT: 'Harassment',
+  DANGEROUS_MEDICAL_CONTENT: 'Dangerous medical content',
+  DUPLICATE: 'Duplicate',
+  OTHER: 'Other'
+};
+export function reasonLabels() {
+  return currentLang() === 'en' ? REASON_LABELS_EN : REASON_LABELS_FR;
+}
+export function reasonLabel(key) {
+  return reasonLabels()[key] || key;
+}
+export function reasonEntries() {
+  return Object.entries(reasonLabels());
+}
