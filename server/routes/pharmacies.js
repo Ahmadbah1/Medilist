@@ -265,6 +265,57 @@ router.get(
   })
 );
 
+// --- Revendication de pharmacie : le responsable demande la gestion de sa fiche ---
+router.post(
+  '/:id/claims',
+  authRequired,
+  asyncHandler((req, res) => {
+    const id = intOrNull(req.params.id);
+    const pharmacy = db.prepare('SELECT id, name FROM pharmacy WHERE id = ?').get(id);
+    if (!pharmacy) return notFound(res, 'Pharmacie introuvable.');
+    const member = db
+      .prepare(`SELECT id FROM pharmacy_member WHERE pharmacyId = ? AND userId = ? AND status = 'ACTIVE'`)
+      .get(id, req.user.id);
+    if (member) return res.status(409).json({ error: 'Vous gérez déjà cette pharmacie.' });
+    const pending = db
+      .prepare(`SELECT id FROM pharmacy_claim WHERE pharmacyId = ? AND userId = ? AND status = 'PENDING'`)
+      .get(id, req.user.id);
+    if (pending) return res.status(409).json({ error: 'Une revendication est déjà en cours d’examen pour cette pharmacie.' });
+    const message = clean(req.body.message, 500) || null;
+    const created = db
+      .prepare(`INSERT INTO pharmacy_claim (pharmacyId, userId, message, status, createdAt) VALUES (?,?,?,'PENDING',?)`)
+      .run(id, req.user.id, message, now());
+    logAudit(req.user.id, 'PHARMACY_CLAIM_CREATED', 'PHARMACY', id, { claimId: Number(created.lastInsertRowid) }, req);
+    res.status(201).json({ claim: { id: Number(created.lastInsertRowid), pharmacyId: id, status: 'PENDING', message } });
+  })
+);
+
+router.get(
+  '/:id/my-claim',
+  authRequired,
+  asyncHandler((req, res) => {
+    const id = intOrNull(req.params.id);
+    const member = db
+      .prepare(`SELECT role FROM pharmacy_member WHERE pharmacyId = ? AND userId = ? AND status = 'ACTIVE'`)
+      .get(id, req.user.id);
+    const claim = db
+      .prepare('SELECT * FROM pharmacy_claim WHERE pharmacyId = ? AND userId = ? ORDER BY id DESC LIMIT 1')
+      .get(id, req.user.id);
+    res.json({ memberRole: member?.role || null, canManage: canManagePharmacy(req.user, id), claim: claim || null });
+  })
+);
+
+router.delete(
+  '/:id/my-claim',
+  authRequired,
+  asyncHandler((req, res) => {
+    const id = intOrNull(req.params.id);
+    db.prepare(`UPDATE pharmacy_claim SET status = 'WITHDRAWN', decidedAt = ? WHERE pharmacyId = ? AND userId = ? AND status = 'PENDING'`)
+      .run(now(), id, req.user.id);
+    res.json({ ok: true });
+  })
+);
+
 // POST /api/pharmacies/:id/members — ajouter un membre
 router.post(
   '/:id/members',

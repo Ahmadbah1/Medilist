@@ -9,6 +9,94 @@ import PriceCard from '../components/PriceCard.jsx';
 import ReportModal from '../components/ReportModal.jsx';
 import { medicineTitle } from '../components/fields.jsx';
 
+function ClaimWidget({ pharmacyId }) {
+  const { user } = useAuth();
+  const { showToast } = useToast();
+  const [tick, setTick] = useState(0);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const { data, loading } = useAsync(
+    () => (user ? api.get(`/pharmacies/${pharmacyId}/my-claim`) : Promise.resolve(null)),
+    [pharmacyId, user, tick]
+  );
+
+  async function submitClaim(e) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await api.post(`/pharmacies/${pharmacyId}/claims`, { message: message.trim() || undefined });
+      setMessage('');
+      setTick((t) => t + 1);
+      showToast('Revendication envoyée. Un administrateur va l’examiner.', 'success');
+    } catch (err) {
+      showToast(err.message || 'Envoi impossible.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cancelClaim() {
+    try {
+      await api.del(`/pharmacies/${pharmacyId}/my-claim`);
+      setTick((t) => t + 1);
+      showToast('Revendication retirée.', 'info');
+    } catch (err) {
+      showToast(err.message || 'Action impossible.', 'error');
+    }
+  }
+
+  if (!user) {
+    return (
+      <div className="card">
+        <p><strong>🏪 Vous êtes le responsable de cette pharmacie ?</strong></p>
+        <p className="muted mt">Connectez-vous puis revendiquez cette fiche : vous pourrez publier vos prix, vos photos et vos horaires. Un administrateur vérifie chaque demande.</p>
+        <div className="mt"><Link className="btn outline small" to="/connexion">Se connecter pour revendiquer</Link></div>
+      </div>
+    );
+  }
+  if (loading) return <Loading />;
+  const { canManage, claim } = data || {};
+  if (canManage) {
+    return (
+      <div className="card">
+        <p><strong>🏪 Vous gérez cette pharmacie.</strong></p>
+        <p className="muted mt">Publiez vos prix, vos photos et vos horaires depuis l’espace pharmacie.</p>
+        <div className="mt"><Link className="btn primary small" to="/espace-pharmacie">Ouvrir l’espace pharmacie</Link></div>
+      </div>
+    );
+  }
+  if (claim?.status === 'PENDING') {
+    return (
+      <div className="card">
+        <p><strong>⏳ Revendication en cours d’examen</strong></p>
+        <p className="muted mt">Envoyée le {new Date(claim.createdAt.replace(' ', 'T')).toLocaleDateString('fr-FR')}. Un administrateur vérifie chaque demande — vous serez notifié de la décision.</p>
+        <div className="mt"><button type="button" className="btn ghost small" onClick={cancelClaim}>Retirer ma revendication</button></div>
+      </div>
+    );
+  }
+  return (
+    <div className="card">
+      <p><strong>🏪 Vous êtes le responsable de cette pharmacie ?</strong></p>
+      <p className="muted mt">Revendiquez cette fiche pour publier vos prix, vos photos et vos horaires. Un administrateur vérifie chaque demande.</p>
+      {claim?.status === 'REJECTED' && (
+        <p className="error-text">Votre précédente demande a été refusée{claim.reviewNote ? ` : ${claim.reviewNote}` : ''}. Vous pouvez en présenter une nouvelle avec davantage d’informations.</p>
+      )}
+      <form onSubmit={submitClaim}>
+        <label htmlFor="claim-message">Présentez-vous (fonction, justificatif disponible…)</label>
+        <textarea
+          id="claim-message"
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          placeholder="Ex. : Je suis le pharmacien titulaire de cette officine ; registre de commerce et pièce d’identité disponibles sur demande."
+        />
+        <div className="mt">
+          <button type="submit" className="btn primary small" disabled={busy}>{busy ? 'Envoi…' : 'Envoyer ma revendication'}</button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 export default function PharmacyDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -137,6 +225,11 @@ export default function PharmacyDetail() {
             <a className="btn outline small" href={`/api/pharmacies/${id}/qr.png`} download={`pharmacie-${id}-qr.png`}>⬇ Télécharger le QR code (PNG)</a>
           </div>
         </div>
+      </section>
+
+      <section className="section">
+        <h2>Gestion de la pharmacie</h2>
+        <ClaimWidget pharmacyId={id} />
       </section>
 
       <section className="section">

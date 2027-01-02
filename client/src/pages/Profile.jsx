@@ -14,6 +14,7 @@ const TABS = [
   { key: 'posts', label: 'Mes publications' },
   { key: 'follows', label: 'Médicaments suivis' },
   { key: 'saved', label: 'Sauvegardées' },
+  { key: 'claims', label: 'Mes pharmacies' },
   { key: 'settings', label: 'Modifier profil' },
   { key: 'preferences', label: 'Préférences' },
   { key: 'security', label: 'Sécurité' },
@@ -97,6 +98,7 @@ export default function Profile() {
       {tab === 'posts' && <MyPosts />}
       {tab === 'follows' && <Follows />}
       {tab === 'saved' && <Saved />}
+      {tab === 'claims' && <MyClaims />}
       {tab === 'settings' && <EditProfile user={user} onDone={async () => { await refresh(); showToast('Profil mis à jour.', 'success'); }} />}
       {tab === 'preferences' && <Preferences user={user} />}
       {tab === 'security' && <Security user={user} />}
@@ -153,6 +155,62 @@ function Follows() {
           <div className="badge green mt">{formatNumber(m.reportCount)} relevés</div>
         </Link>
       ))}
+    </div>
+  );
+}
+
+function MyClaims() {
+  const { showToast } = useToast();
+  const [tick, setTick] = useState(0);
+  const { data, loading } = useAsync(() => api.get('/me/pharmacy-claims'), [tick]);
+  if (loading) return <Loading />;
+  const claims = data?.claims || [];
+
+  async function cancel(pharmacyId) {
+    try {
+      await api.del(`/pharmacies/${pharmacyId}/my-claim`);
+      setTick((t) => t + 1);
+      showToast('Revendication retirée.', 'info');
+    } catch (e) {
+      showToast(e.message || 'Action impossible.', 'error');
+    }
+  }
+
+  if (claims.length === 0) {
+    return (
+      <EmptyState title="Aucune revendication">
+        Si vous êtes responsable d’une pharmacie, ouvrez sa fiche publique puis « Envoyer ma revendication » dans la section Gestion de la pharmacie.
+      </EmptyState>
+    );
+  }
+  const STATUS_LABEL = {
+    PENDING: ['⏳ En cours d’examen', 'warn'],
+    APPROVED: ['✅ Approuvée', 'green'],
+    REJECTED: ['⛔ Refusée', 'danger'],
+    WITHDRAWN: ['↩ Retirée', '']
+  };
+  return (
+    <div className="grid">
+      {claims.map((c) => {
+        const [label, cls] = STATUS_LABEL[c.status] || [c.status, ''];
+        return (
+          <div key={c.id} className="card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <strong><Link to={`/pharmacies/${c.pharmacyId}`}>{c.pharmacyName}</Link></strong>
+              <span className={`badge ${cls}`}>{label}</span>
+            </div>
+            <p className="help mt">Demande du {new Date(c.createdAt.replace(' ', 'T')).toLocaleDateString('fr-FR')}</p>
+            {c.message && <p className="muted mt">« {c.message} »</p>}
+            {c.reviewNote && <p className="mt"><strong>Motif de l’administration :</strong> {c.reviewNote}</p>}
+            {c.status === 'APPROVED' && (
+              <div className="mt"><Link className="btn primary small" to="/espace-pharmacie">Ouvrir l’espace pharmacie</Link></div>
+            )}
+            {c.status === 'PENDING' && (
+              <div className="mt"><button type="button" className="btn ghost small" onClick={() => cancel(c.pharmacyId)}>Retirer ma demande</button></div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }

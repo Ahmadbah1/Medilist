@@ -373,4 +373,22 @@ router.delete(
   })
 );
 
+router.get(
+  '/pharmacy-claims',
+  authRequired,
+  asyncHandler((req, res) => {
+    const claims = db
+      .prepare(
+        `SELECT c.id, c.pharmacyId, c.status, c.message, c.reviewNote, c.createdAt, c.decidedAt,
+                p.name AS pharmacyName, p.slug AS pharmacySlug
+           FROM pharmacy_claim c
+           JOIN pharmacy p ON p.id = c.pharmacyId
+          WHERE c.userId = ?
+          ORDER BY c.id DESC`
+      )
+      .all(req.user.id);
+    res.json({ claims });
+  })
+);
+
 export default router;

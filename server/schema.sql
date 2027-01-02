@@ -444,3 +444,31 @@ CREATE TABLE IF NOT EXISTS digest_log (
   sentAt    TEXT NOT NULL DEFAULT (datetime('now')),
   UNIQUE (userId, weekStart)
 );
+
+-- Notifications push (PWA) : abonnements par appareil
+CREATE TABLE IF NOT EXISTS push_subscription (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  userId      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  endpoint    TEXT NOT NULL UNIQUE,
+  p256dh      TEXT NOT NULL,
+  auth        TEXT NOT NULL,
+  userAgent   TEXT,
+  createdAt   TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updatedAt   TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_push_sub_user ON push_subscription(userId);
+
+-- Revendication de pharmacie : un utilisateur demande la gestion d'une fiche
+CREATE TABLE IF NOT EXISTS pharmacy_claim (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  pharmacyId  INTEGER NOT NULL REFERENCES pharmacy(id) ON DELETE CASCADE,
+  userId      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  message     TEXT,
+  status      TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','APPROVED','REJECTED','WITHDRAWN')),
+  reviewedBy  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  reviewNote  TEXT,
+  createdAt   TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  decidedAt   TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_claim_pharmacy ON pharmacy_claim(pharmacyId, status);
+CREATE INDEX IF NOT EXISTS idx_claim_user ON pharmacy_claim(userId, status);

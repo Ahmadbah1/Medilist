@@ -1,6 +1,7 @@
 // Notifications (éviter le spam : consolidation simple)
 import { db, now } from './db.js';
 import { sendPriceDropEmail, medicineUrlFor } from './mail.js';
+import { sendPushToUser } from './push.js';
 
 // Préférences de notification (onglet « Préférences » du profil) : mapping type -> colonne
 const PREF_BY_TYPE = {
@@ -77,6 +78,12 @@ export async function notifyPricePublished({ medicineId, pharmacyId, price, repo
       `${med?.commercialName || 'Un médicament suivi'} est relevé à ${Number(price).toLocaleString('fr-FR')} FCFA${pharm ? ` chez ${pharm.name}` : ''} (avant : ${Number(prevBest).toLocaleString('fr-FR')} FCFA).`,
       'PRICE_REPORT', reportId
     );
+    // Push (appareils abonnés) : immédiat, jamais bloquant pour la publication
+    sendPushToUser(f.id, {
+      title: '📉 Baisse de prix',
+      body: `${med?.commercialName || 'Un médicament suivi'} : ${Number(price).toLocaleString('fr-FR')} FCFA${pharm ? ` chez ${pharm.name}` : ''} (avant ${Number(prevBest).toLocaleString('fr-FR')} FCFA).`,
+      url: `/medicaments/${medicineId}`
+    }).catch(() => {});
     // E-mail : préférence « Alertes prix » activée + adresse vérifiée uniquement
     if (f.notifyPrices === 0 || !f.emailVerified || !f.email) continue;
     // Anti-spam : pas de nouvel e-mail si une alerte pour ce médicament a déjà
