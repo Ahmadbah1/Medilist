@@ -3,6 +3,7 @@
 import { db, now, transaction, normalizeText, slugify } from './db.js';
 import { hashPassword } from './middleware/auth.js';
 import { LOCALITIES } from './localities.js';
+import { ensureImportedPharmacies } from './import_pharmacies.js';
 import { recalculateTrustScore, recalculateReputation } from './trust.js';
 
 export function isSeeded() {
@@ -123,6 +124,9 @@ export function seed() {
       db.prepare('INSERT INTO pharmacy_verification (pharmacyId, status, verifiedAt, createdAt) VALUES (?,?,?,?)')
         .run(id, status, status === 'VERIFIED' ? now() : null, now());
     }
+
+    // --- Pharmacies réelles importées (annuaire Ubipharm, PENDING non vérifiées, isDemo = 0) ---
+    ensureImportedPharmacies(db, slugify);
 
     // --- Utilisateurs de démonstration (mot de passe identique, documenté) ---
     const demoPassword = 'demo12345';
