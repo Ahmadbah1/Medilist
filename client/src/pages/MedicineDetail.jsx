@@ -6,6 +6,7 @@ import { useAuth, useToast } from '../AuthContext.jsx';
 import { useAsync } from '../hooks.js';
 import { Loading, EmptyState, DemoBadge, TrustBadge } from '../components/ui.jsx';
 import PriceCard from '../components/PriceCard.jsx';
+import { LineChart } from '../components/charts.jsx';
 import { medicineTitle } from '../components/fields.jsx';
 
 export default function MedicineDetail() {
@@ -39,6 +40,15 @@ export default function MedicineDetail() {
   const med = data.medicine;
   const prices = data.prices || [];
   const stats = data.stats || {};
+  // Évolution des prix : relevés actifs (historique complet, hors filtres d'affichage)
+  const chartPoints = (data.priceHistory || [])
+    .filter((h) => h.status === 'ACTIVE' && h.observedAt)
+    .map((h) => ({
+      t: new Date(h.observedAt).getTime(),
+      y: Number(h.price),
+      label: `${formatPrice(h.price)} — ${h.pharmacyName || 'Pharmacie'} · ${new Date(h.observedAt).toLocaleDateString('fr-FR')}`
+    }))
+    .filter((p) => Number.isFinite(p.t) && Number.isFinite(p.y));
 
   return (
     <div className="container">
@@ -115,6 +125,23 @@ export default function MedicineDetail() {
           ) : prices.map((r) => <PriceCard key={r.id} report={r} onChanged={() => setTick((t) => t + 1)} />)}
         </div>
       </section>
+
+      {chartPoints.length >= 2 && (
+        <section className="section">
+          <h2>📈 Évolution des prix relevés</h2>
+          <div className="card">
+            <LineChart
+              points={chartPoints}
+              formatY={(v) => formatPrice(v)}
+              ariaLabel={`Évolution du prix de ${med.commercialName} : meilleur prix ${formatPrice(stats.min)}`}
+            />
+            <p className="help">
+              Chaque point est un relevé actif de la communauté (survolez-le pour le détail) ; le gros point vert
+              est le meilleur prix observé. Les prix sont indicatifs et à confirmer en officine.
+            </p>
+          </div>
+        </section>
+      )}
 
       {data.priceHistory?.length > 0 && (
         <section className="section">

@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, timeAgo, formatNumber } from '../api.js';
 import { useAuth, useToast } from '../AuthContext.jsx';
 import { useAsync } from '../hooks.js';
-import { Loading, EmptyState, Avatar, RoleBadge } from '../components/ui.jsx';
+import { Loading, EmptyState, Avatar, RoleBadge, ContributorBadge } from '../components/ui.jsx';
 import ReportModal from '../components/ReportModal.jsx';
 
 export default function PostDetail() {
@@ -119,7 +119,7 @@ function CommentTree({ comments, user, replyTo, setReplyTo, replyText, setReplyT
   return comments.map((c) => (
     <div key={c.id} className="comment">
       <div className="meta">
-        <span className="m"><Avatar user={{ username: c.authorUsername, avatarUrl: c.avatarUrl }} size={20} /> <Link to={`/utilisateurs/${c.authorId}`}>{c.authorUsername}</Link> <RoleBadge role={c.authorRole} /></span>
+        <span className="m"><Avatar user={{ username: c.authorUsername, avatarUrl: c.avatarUrl }} size={20} /> <Link to={`/utilisateurs/${c.authorId}`}>{c.authorUsername}</Link> <RoleBadge role={c.authorRole} /> <ContributorBadge level={c.authorLevel} /></span>
         <span className="m">{timeAgo(c.createdAt)}</span>
         <span className="m">↑ {c.upvotes || 0} ↓ {c.downvotes || 0}</span>
       </div>

@@ -165,6 +165,7 @@ CREATE TABLE IF NOT EXISTS pharmacy (
   latitude          REAL,
   longitude         REAL,
   openingHours      TEXT,
+  openingHoursSpecial TEXT, -- jours fériés & horaires spéciaux (texte libre affiché)
   verificationStatus TEXT NOT NULL DEFAULT 'PENDING'
                      CHECK (verificationStatus IN ('PENDING','VERIFIED','REJECTED','SUSPENDED')),
   description       TEXT,
@@ -172,6 +173,22 @@ CREATE TABLE IF NOT EXISTS pharmacy (
   createdAt         TEXT NOT NULL DEFAULT (datetime('now')),
   updatedAt         TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Photos d'une pharmacie (devanture, intérieur…) : fichier téléversé OU URL
+-- externe (ex. photo reprise de la fiche Google Maps par l'équipe/admin).
+-- Ajout réservé aux membres actifs de la pharmacie et aux ADMIN/SUPER_ADMIN.
+CREATE TABLE IF NOT EXISTS pharmacy_photo (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  pharmacyId  INTEGER NOT NULL REFERENCES pharmacy(id) ON DELETE CASCADE,
+  type        TEXT NOT NULL DEFAULT 'FRONT' CHECK (type IN ('FRONT','INTERIOR','OTHER')),
+  caption     TEXT,
+  storageKey  TEXT,
+  externalUrl TEXT,
+  uploadedById INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  createdAt   TEXT NOT NULL DEFAULT (datetime('now')),
+  CHECK (storageKey IS NOT NULL OR externalUrl IS NOT NULL)
+);
+CREATE INDEX IF NOT EXISTS idx_pharm_photo ON pharmacy_photo(pharmacyId, id);
 
 CREATE TABLE IF NOT EXISTS pharmacy_member (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -408,3 +425,22 @@ CREATE TABLE IF NOT EXISTS notification (
   createdAt  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_notif_user ON notification(userId, isRead);
+
+-- Journal des alertes e-mail de baisse de prix (anti-spam : une alerte par
+-- médicament suivi et par baisse) et des digests hebdomadaires envoyés
+CREATE TABLE IF NOT EXISTS price_alert_log (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  userId     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  medicineId INTEGER NOT NULL REFERENCES medicine(id) ON DELETE CASCADE,
+  price      REAL NOT NULL,
+  sentAt     TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_alert_log_user_med ON price_alert_log(userId, medicineId, sentAt);
+
+CREATE TABLE IF NOT EXISTS digest_log (
+  id        INTEGER PRIMARY KEY AUTOINCREMENT,
+  userId    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  weekStart TEXT NOT NULL,
+  sentAt    TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (userId, weekStart)
+);

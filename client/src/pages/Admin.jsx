@@ -6,6 +6,7 @@ import { useAuth, useToast } from '../AuthContext.jsx';
 import { useAsync } from '../hooks.js';
 import { Loading, EmptyState, Pagination, Field, TrustBadge, VerifiedBadge, Modal } from '../components/ui.jsx';
 import { GeoFields } from '../components/fields.jsx';
+import { LineChart } from '../components/charts.jsx';
 
 const ROLES = ['MEMBER', 'TRUSTED_CONTRIBUTOR', 'HEALTH_PROFESSIONAL', 'PHARMACY', 'MODERATOR', 'ADMIN', 'SUPER_ADMIN'];
 
@@ -52,6 +53,23 @@ export default function Admin() {
 
 function Dashboard({ tick }) {
   const { data, loading } = useAsync(() => api.get('/admin/dashboard'), [tick]);
+  const { data: analytics } = useAsync(() => api.get('/admin/analytics'), [tick]);
+  const { showToast } = useToast();
+
+  async function downloadCsv(type) {
+    try {
+      const res = await fetch(`/api/admin/export/${type}.csv`, { credentials: 'same-origin' });
+      if (!res.ok) throw new Error(`Export impossible (${res.status}).`);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `medilist-${type === 'prices' ? 'prix' : 'utilisateurs'}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) { showToast(e.message, 'error'); }
+  }
+
   if (loading || !data) return <Loading />;
   const c = data.counts;
   const items = [
@@ -65,6 +83,60 @@ function Dashboard({ tick }) {
     <>
       <div className="stat-grid mb">
         {items.map(([l, n]) => <div key={l} className="card kpi"><div className="n">{formatNumber(n)}</div><div className="l">{l}</div></div>)}
+      </div>
+      <div className="card mb">
+        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+          <h3 style={{ margin: 0 }}>📊 Graphiques & exports</h3>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="btn outline small" onClick={() => downloadCsv('prices')}>⬇ Exporter les prix (CSV)</button>
+            <button type="button" className="btn ghost small" onClick={() => downloadCsv('users')}>⬇ Exporter les utilisateurs (CSV)</button>
+          </div>
+        </div>
+        {analytics ? (
+          <>
+            <p className="help mt">Relevés de prix par jour — 30 derniers jours</p>
+            <LineChart
+              points={(analytics.series?.reports || []).map((p) => ({ t: new Date(p.d + 'T12:00:00').getTime(), y: p.n, label: `${p.d} : ${p.n} relevé(s)` }))}
+              formatY={(v) => String(v)}
+              height={210}
+              ariaLabel="Relevés de prix par jour sur 30 jours"
+            />
+            <div className="grid cols-2 mt">
+              <div>
+                <p className="help">Inscriptions par jour</p>
+                <LineChart
+                  points={(analytics.series?.registrations || []).map((p) => ({ t: new Date(p.d + 'T12:00:00').getTime(), y: p.n, label: `${p.d} : ${p.n} inscription(s)` }))}
+                  formatY={(v) => String(v)}
+                  height={160}
+                  ariaLabel="Inscriptions par jour sur 30 jours"
+                />
+              </div>
+              <div>
+                <p className="help">Commentaires par jour</p>
+                <LineChart
+                  points={(analytics.series?.comments || []).map((p) => ({ t: new Date(p.d + 'T12:00:00').getTime(), y: p.n, label: `${p.d} : ${p.n} commentaire(s)` }))}
+                  formatY={(v) => String(v)}
+                  height={160}
+                  ariaLabel="Commentaires par jour sur 30 jours"
+                />
+              </div>
+            </div>
+            {(analytics.topMedicines || []).length > 0 && (
+              <div className="mt">
+                <p className="help">Médicaments les plus relevés (relevés actifs)</p>
+                {analytics.topMedicines.map((m) => (
+                  <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+                    <span style={{ flex: '0 0 180px', fontSize: '.85rem' }}>{m.commercialName}</span>
+                    <span style={{ flex: 1, height: 14, background: 'var(--green-soft)', borderRadius: 999, overflow: 'hidden' }}>
+                      <span style={{ display: 'block', height: '100%', width: `${Math.max(4, Math.round((m.n / analytics.topMedicines[0].n) * 100))}%`, background: 'var(--green)' }} />
+                    </span>
+                    <span className="badge">{formatNumber(m.n)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        ) : <p className="help mt">Chargement des graphiques…</p>}
       </div>
       <div className="grid cols-2">
         <div className="card">

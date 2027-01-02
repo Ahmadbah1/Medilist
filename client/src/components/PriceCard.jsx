@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, formatPrice, formatDate } from '../api.js';
 import { useAuth, useToast } from '../AuthContext.jsx';
-import { TrustBadge, PriceTag, FreshBadge, ProofBadge, VerifiedBadge } from './ui.jsx';
+import { TrustBadge, PriceTag, FreshBadge, ProofBadge, VerifiedBadge, ContributorBadge } from './ui.jsx';
 import ReportModal from './ReportModal.jsx';
 
 const AVAIL = { AVAILABLE: 'Disponible', UNAVAILABLE: 'Indisponible', UNKNOWN: 'Disponibilité inconnue' };
@@ -77,7 +77,7 @@ export default function PriceCard({ report, onChanged, compact = false }) {
             <span className="m">{AVAIL[report.availability] || report.availability}</span>
             <span className="m">✓ {report.confirmations} confirmation(s)</span>
             <ProofBadge proof={report.proof} />
-            <span className="m">par <Link to={`/utilisateurs/${report.authorId}`}>{report.authorUsername || 'Utilisateur supprimé'}</Link></span>
+            <span className="m">par <Link to={`/utilisateurs/${report.authorId}`}>{report.authorUsername || 'Utilisateur supprimé'}</Link> <ContributorBadge level={report.authorLevel} /></span>
           </div>
           {report.distanceKm != null && <div className="help">À environ {report.distanceKm} km</div>}
           {report.status && report.status !== 'ACTIVE' && <div className="mt"><span className="badge warn">Statut : {report.status}</span></div>}

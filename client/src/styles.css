@@ -390,3 +390,27 @@ body, .card, .app-header, .footer, .modal, .bottom-nav, input, select, textarea,
 .avatar-crop-box:active { cursor: grabbing; }
 .avatar-crop-box img { position: absolute; max-width: none; user-select: none; -webkit-user-drag: none; pointer-events: none; }
 .avatar-crop-frame { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 999px rgba(0,0,0,.45); pointer-events: none; }
+
+/* --- Graphiques SVG (évolution des prix, admin) --- */
+.line-chart { display: block; }
+.chart-grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 4; }
+.chart-label { fill: var(--muted); font-size: 12px; }
+.chart-line-path { fill: none; stroke: var(--green); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.chart-dot { fill: var(--bg); stroke: var(--green); stroke-width: 2.5; }
+.chart-dot-min { fill: var(--green); stroke: var(--bg); stroke-width: 2; }
+.chart-min-label { fill: var(--green-dark); font-size: 13px; font-weight: 700; }
+
+/* --- Galerie photos pharmacie + QR code --- */
+.pharmacy-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.pharmacy-gallery figure { margin: 0; }
+.pharmacy-gallery img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); background: var(--green-soft); }
+.pharmacy-gallery figcaption { font-size: .8rem; color: var(--muted); margin-top: 4px; }
+.qr-card { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.qr-card img { width: 150px; height: 150px; border-radius: 12px; border: 1px solid var(--line); background: #fff; }
+
+/* --- Badges de niveau contributeur --- */
+.contrib-badge { font-weight: 700; }
+.contrib-badge.TRUSTED { background: var(--warn-bg); color: var(--warn); }
+.contrib-badge.RELIABLE { background: var(--ok-bg); color: var(--ok); }
+.contrib-badge.ESTABLISHED { background: var(--info-bg); color: var(--info); }
+.contrib-badge.NEW { background: var(--green-soft); color: var(--muted); }

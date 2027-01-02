@@ -61,6 +61,25 @@ export function ProofBadge({ proof }) {
   );
 }
 
+// Badge public du niveau de contributeur (réputation communautaire)
+const CONTRIB_LEVELS = {
+  TRUSTED: { label: 'Contributeur de confiance', icon: '🏆' },
+  RELIABLE: { label: 'Contributeur fiable', icon: '⭐' },
+  ESTABLISHED: { label: 'Membre confirmé', icon: '✅' }
+};
+
+export function ContributorBadge({ level, showNew = false }) {
+  const info = CONTRIB_LEVELS[level];
+  if (!info) {
+    return showNew ? <span className="badge contrib-badge NEW" title="Nouveau membre">🌱 Nouveau membre</span> : null;
+  }
+  return (
+    <span className={`badge contrib-badge ${level}`} title={`Réputation communautaire : ${info.label}`}>
+      {info.icon} {info.label}
+    </span>
+  );
+}
+
 export function RoleBadge({ role }) {
   if (!role || role === 'MEMBER') return null;
   return <span className={`role-badge ${role}`}>{ROLE_LABELS[role] || role}</span>;

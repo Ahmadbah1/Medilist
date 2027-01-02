@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, timeAgo, formatNumber } from '../api.js';
 import { useAuth, useToast } from '../AuthContext.jsx';
 import { useAsync } from '../hooks.js';
-import { Loading, EmptyState, Pagination, Avatar, RoleBadge } from '../components/ui.jsx';
+import { Loading, EmptyState, Pagination, Avatar, RoleBadge, ContributorBadge } from '../components/ui.jsx';
 import { MedicinePicker } from '../components/fields.jsx';
 
 const TYPES = [
@@ -92,7 +92,7 @@ export default function Community() {
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div className="meta">
                     <span className="badge">{p.type}</span>
-                    <span className="m"><Avatar user={{ username: p.authorUsername }} size={20} /> <Link to={`/utilisateurs/${p.authorId}`}>{p.authorUsername}</Link> <RoleBadge role={p.authorRole} /></span>
+                    <span className="m"><Avatar user={{ username: p.authorUsername }} size={20} /> <Link to={`/utilisateurs/${p.authorId}`}>{p.authorUsername}</Link> <RoleBadge role={p.authorRole} /> <ContributorBadge level={p.authorLevel} /></span>
                     <span className="m">{timeAgo(p.createdAt)}</span>
                     <span className="m">💬 {formatNumber(p.commentCount)} commentaire(s)</span>
                     {p.medicineName && <span className="m">💊 <Link to={`/medicaments/${p.medicineId}`}>{p.medicineName}</Link></span>}
