@@ -5,8 +5,10 @@ import { api, formatNumber } from '../api.js';
 import { useToast } from '../AuthContext.jsx';
 import { Loading, EmptyState, Pagination, VerifiedBadge, DemoBadge } from '../components/ui.jsx';
 import { GeoFields } from '../components/fields.jsx';
+import { useLang } from '../i18n.jsx';
 
 export default function Pharmacies() {
+  const { t } = useLang();
   const [q, setQ] = useState('');
   const [regionId, setRegionId] = useState(null);
   const [cityId, setCityId] = useState(null);
@@ -101,11 +103,11 @@ export default function Pharmacies() {
     <div className="container">
       <div className="page-head">
         <div className="breadcrumb"><Link to="/">Accueil</Link> › Pharmacies</div>
-        <h1>Pharmacies au Cameroun 🇨🇲</h1>
-        <p className="muted">Annuaire communautaire : Région → Localité → Quartier → Pharmacie. La vérification d'une pharmacie est indépendante du Trust Score de ses prix. Aucun classement payant.</p>
+        <h1>{t('pharmaciesTitle')}</h1>
+        <p className="muted">{t('pharmaciesSubtitle')}</p>
         <div className="view-toggle mt">
-          <button type="button" className={`btn small ${view === 'liste' ? 'primary' : 'outline'}`} onClick={() => setView('liste')}>📋 Liste</button>
-          <button type="button" className={`btn small ${view === 'carte' ? 'primary' : 'outline'}`} onClick={() => setView('carte')}>🗺️ Carte</button>
+          <button type="button" className={`btn small ${view === 'liste' ? 'primary' : 'outline'}`} onClick={() => setView('liste')}>{t('listView')}</button>
+          <button type="button" className={`btn small ${view === 'carte' ? 'primary' : 'outline'}`} onClick={() => setView('carte')}>{t('mapView')}</button>
         </div>
       </div>
 
@@ -113,7 +115,7 @@ export default function Pharmacies() {
         <input type="search" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Nom de la pharmacie ou adresse…" aria-label="Rechercher une pharmacie" style={{ marginBottom: 8 }} />
         <GeoFields regionId={regionId} cityId={cityId} neighborhoodId={neighborhoodId} onChange={(v) => { if (v.regionId !== undefined) setRegionId(v.regionId); if (v.cityId !== undefined) setCityId(v.cityId); if (v.neighborhoodId !== undefined) setNeighborhoodId(v.neighborhoodId); setPage(1); }} />
         <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
-          <input type="checkbox" style={{ width: 'auto' }} checked={verifiedOnly} onChange={(e) => { setVerifiedOnly(e.target.checked); setPage(1); }} /> Pharmacies vérifiées uniquement
+          <input type="checkbox" style={{ width: 'auto' }} checked={verifiedOnly} onChange={(e) => { setVerifiedOnly(e.target.checked); setPage(1); }} /> {t('verifiedOnly')}
         </label>
         <div className="meta mt" style={{ alignItems: 'center' }}>
           {!coords ? (

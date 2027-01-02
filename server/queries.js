@@ -184,7 +184,7 @@ export function postRows({ status = 'PUBLISHED', authorId = null, type = null, m
   if (type) { where.push('po.type = ?'); params.push(type); }
   if (medicineId) { where.push('po.medicineId = ?'); params.push(medicineId); }
   const sql = `
-    SELECT po.*, u.username AS authorUsername, u.reputationScore AS authorReputation, u.role AS authorRole,
+    SELECT po.*, u.username AS authorUsername, u.reputationScore AS authorReputation, u.role AS authorRole, u.createdAt AS authorCreatedAt,
            m.commercialName AS medicineName, m.dosage AS medicineDosage, m.dosageUnit AS medicineDosageUnit,
            m.pharmaceuticalForm AS medicineForm, m.packageQuantity AS medicineQty, m.packageUnit AS medicineUnit,
            (SELECT COUNT(*) FROM post_vote v WHERE v.postId = po.id AND v.type = 'UPVOTE') AS upvotes,
@@ -199,7 +199,7 @@ export function postRows({ status = 'PUBLISHED', authorId = null, type = null, m
     LIMIT ? OFFSET ?
   `;
   params.push(limit, offset);
-  const rows = db.prepare(sql).all(...params);
+  const rows = db.prepare(sql).all(...params).map((r) => ({ ...r, authorLevel: authorLevel({ id: r.authorId, role: r.authorRole, createdAt: r.authorCreatedAt }) }));
   const total = db
     .prepare(`SELECT COUNT(*) n FROM post po ${where.length ? 'WHERE ' + where.join(' AND ') : ''}`)
     .get(...params.slice(0, params.length - 2)).n;
@@ -209,7 +209,7 @@ export function postRows({ status = 'PUBLISHED', authorId = null, type = null, m
 export function commentTree(postId) {
   const rows = db
     .prepare(
-      `SELECT cm.*, u.username AS authorUsername, u.reputationScore AS authorReputation, u.role AS authorRole,
+      `SELECT cm.*, u.username AS authorUsername, u.reputationScore AS authorReputation, u.role AS authorRole, u.createdAt AS authorCreatedAt,
               (SELECT COUNT(*) FROM comment_vote v WHERE v.commentId = cm.id AND v.type = 'UPVOTE') AS upvotes,
               (SELECT COUNT(*) FROM comment_vote v WHERE v.commentId = cm.id AND v.type = 'DOWNVOTE') AS downvotes
        FROM comment cm JOIN users u ON u.id = cm.authorId
@@ -219,6 +219,7 @@ export function commentTree(postId) {
     .all(postId);
   const byId = new Map();
   for (const r of rows) {
+    r.authorLevel = authorLevel({ id: r.authorId, role: r.authorRole, createdAt: r.authorCreatedAt });
     r.replies = [];
     byId.set(r.id, r);
   }
@@ -262,7 +263,13 @@ export function pharmacyDetail(id, { userLat = null, userLng = null } = {}) {
   const stats = db
     .prepare(`SELECT COUNT(*) n, COALESCE(AVG(price),0) avg FROM price_report WHERE pharmacyId = ? AND status='ACTIVE'`)
     .get(id);
-  return { pharmacy, region, city, neighborhood, distance, prices, stats };
+  const photos = db.prepare('SELECT * FROM pharmacy_photo WHERE pharmacyId = ? ORDER BY id').all(id)
+    .map((r) => ({
+      id: r.id, type: r.type, caption: r.caption || null,
+      url: r.storageKey ? `/api/pharmacy-photos/${r.id}/file` : r.externalUrl,
+      source: r.storageKey ? 'upload' : 'url', createdAt: r.createdAt
+    }));
+  return { pharmacy, region, city, neighborhood, distance, prices, stats, photos };
 }
 
 export function similarReports({ medicineId, pharmacyId, observedAt, excludeId = null, windowDays = 30 }) {

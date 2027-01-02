@@ -1,11 +1,40 @@
 // Pharmacies : annuaire, fiche, gestion, vérification, revendication
 import { Router } from 'express';
+import { existsSync, mkdirSync, renameSync, unlinkSync } from 'node:fs';
+import { basename, extname, join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import QRCode from 'qrcode';
 import { db, now, slugify, normalizeText, logAudit, haversineKm } from '../db.js';
 import { authRequired, requireRole } from '../middleware/auth.js';
 import { asyncHandler, paginate, badRequest, notFound, forbidden, clean, intOrNull } from './helpers.js';
 import { pharmacyDetail, priceReportRows } from '../queries.js';
+import { upload } from '../uploads.js';
+import { PHARMACY_PHOTO_DIR } from './pharmacyPhotos.js';
+
+mkdirSync(PHARMACY_PHOTO_DIR, { recursive: true });
 
 const router = Router();
+const PHOTO_MIME_EXT = { '.jpg': '.jpg', '.png': '.png', '.webp': '.webp' };
+
+function pharmacyPhotoRow(r) {
+  return {
+    id: r.id,
+    type: r.type,
+    caption: r.caption || null,
+    url: r.storageKey ? `/api/pharmacy-photos/${r.id}/file` : r.externalUrl,
+    source: r.storageKey ? 'upload' : 'url',
+    uploadedById: r.uploadedById,
+    createdAt: r.createdAt
+  };
+}
+
+function canManagePhotos(req, res, next) {
+  const id = intOrNull(req.params.id);
+  if (!id || !canManagePharmacy(req.user, id)) {
+    return forbidden(res, 'Seuls les membres de cette pharmacie ou un administrateur peuvent gérer ses photos.');
+  }
+  next();
+}
 
 // GET /api/pharmacies — annuaire paginé et filtrable
 router.get(
@@ -142,14 +171,15 @@ router.post(
     const slug = uniqueSlug('pharmacy', name);
     const created = db.prepare(
       `INSERT INTO pharmacy (name, slug, address, regionId, cityId, neighborhoodId, phone, email, latitude, longitude,
-        openingHours, verificationStatus, description, createdAt, updatedAt)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?, 'PENDING', ?, ?, ?)`
+        openingHours, openingHoursSpecial, verificationStatus, description, createdAt, updatedAt)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?, 'PENDING', ?, ?, ?)`
     ).run(
       name, slug, clean(req.body.address, 300) || null,
       db.prepare('SELECT regionId FROM city WHERE id = ?').get(cityId)?.regionId || null,
       cityId, intOrNull(req.body.neighborhoodId), clean(req.body.phone, 30) || null,
       clean(req.body.email, 120) || null, numOrNull(req.body.latitude), numOrNull(req.body.longitude),
-      clean(req.body.openingHours, 200) || null, clean(req.body.description, 2000) || null, now(), now()
+      clean(req.body.openingHours, 200) || null, clean(req.body.openingHoursSpecial, 500) || null,
+      clean(req.body.description, 2000) || null, now(), now()
     );
     const id = Number(created.lastInsertRowid);
     if (req.user.role === 'ADMIN' || req.user.role === 'SUPER_ADMIN') {
@@ -179,7 +209,7 @@ router.put(
     const cityId = intOrNull(req.body.cityId) || p.cityId;
     db.prepare(
       `UPDATE pharmacy SET name=?, address=?, cityId=?, regionId=?, neighborhoodId=?, phone=?, email=?,
-        latitude=?, longitude=?, openingHours=?, description=?, updatedAt=? WHERE id=?`
+        latitude=?, longitude=?, openingHours=?, openingHoursSpecial=?, description=?, updatedAt=? WHERE id=?`
     ).run(
       clean(req.body.name, 150) || p.name,
       clean(req.body.address, 300) || p.address,
@@ -191,6 +221,9 @@ router.put(
       req.body.latitude === '' || req.body.latitude == null ? p.latitude : Number(req.body.latitude),
       req.body.longitude === '' || req.body.longitude == null ? p.longitude : Number(req.body.longitude),
       clean(req.body.openingHours, 200) || p.openingHours,
+      Object.prototype.hasOwnProperty.call(req.body, 'openingHoursSpecial')
+        ? (clean(req.body.openingHoursSpecial, 500) || null)
+        : p.openingHoursSpecial,
       clean(req.body.description, 2000) || p.description,
       now(), id
     );
@@ -285,5 +318,93 @@ function uniqueSlug(table, name) {
   }
   return slug;
 }
+
+
+// GET /api/pharmacies/:id/photos — galerie publique (devanture, intérieur…)
+router.get(
+  '/:id/photos',
+  asyncHandler((req, res) => {
+    const id = intOrNull(req.params.id);
+    const pharm = db.prepare('SELECT id FROM pharmacy WHERE id = ?').get(id);
+    if (!pharm) return notFound(res, 'Pharmacie introuvable.');
+    const rows = db.prepare('SELECT * FROM pharmacy_photo WHERE pharmacyId = ? ORDER BY id').all(id);
+    res.json({ photos: rows.map(pharmacyPhotoRow) });
+  })
+);
+
+// POST /api/pharmacies/:id/photos — ajout d'une photo : fichier téléversé OU
+// URL externe (p. ex. photo reprise de la fiche Google Maps de la pharmacie).
+// Réservé aux membres actifs de la pharmacie et aux ADMIN/SUPER_ADMIN.
+router.post(
+  '/:id/photos',
+  authRequired,
+  canManagePhotos,
+  upload.single('photo'),
+  asyncHandler(async (req, res) => {
+    const id = intOrNull(req.params.id);
+    const type = ['FRONT', 'INTERIOR', 'OTHER'].includes(req.body.type) ? req.body.type : 'FRONT';
+    const caption = clean(req.body.caption, 200) || null;
+    const externalUrl = clean(req.body.externalUrl, 500);
+    let storageKey = null;
+    let extUrl = null;
+
+    if (req.file) {
+      const ext = PHOTO_MIME_EXT[extname(req.file.filename)] || '.jpg';
+      storageKey = `${randomUUID()}${ext}`;
+      renameSync(req.file.path, join(PHARMACY_PHOTO_DIR, storageKey));
+    } else if (externalUrl) {
+      if (!/^https?:\/\/[^\s]+$/.test(externalUrl)) {
+        return badRequest(res, 'URL de photo invalide (http/https requis).');
+      }
+      extUrl = externalUrl;
+    } else {
+      return badRequest(res, 'Ajoutez un fichier photo ou l’URL d’une photo (ex. depuis Google Maps).');
+    }
+
+    const created = db.prepare(
+      'INSERT INTO pharmacy_photo (pharmacyId, type, caption, storageKey, externalUrl, uploadedById, createdAt) VALUES (?,?,?,?,?,?,?)'
+    ).run(id, type, caption, storageKey, extUrl, req.user.id, now());
+    const row = db.prepare('SELECT * FROM pharmacy_photo WHERE id = ?').get(Number(created.lastInsertRowid));
+    logAudit(req.user.id, 'PHARMACY_PHOTO_ADDED', 'PHARMACY', id, { type, source: storageKey ? 'upload' : 'url' }, req);
+    res.status(201).json({ photo: pharmacyPhotoRow(row) });
+  })
+);
+
+// DELETE /api/pharmacies/:id/photos/:photoId — retrait d'une photo
+router.delete(
+  '/:id/photos/:photoId',
+  authRequired,
+  canManagePhotos,
+  asyncHandler((req, res) => {
+    const id = intOrNull(req.params.id);
+    const photoId = intOrNull(req.params.photoId);
+    const photo = db.prepare('SELECT * FROM pharmacy_photo WHERE id = ? AND pharmacyId = ?').get(photoId, id);
+    if (!photo) return notFound(res, 'Photo introuvable.');
+    if (photo.storageKey) {
+      try {
+        const p = join(PHARMACY_PHOTO_DIR, basename(photo.storageKey));
+        if (existsSync(p)) unlinkSync(p);
+      } catch { /* nettoyage best-effort */ }
+    }
+    db.prepare('DELETE FROM pharmacy_photo WHERE id = ?').run(photoId);
+    logAudit(req.user.id, 'PHARMACY_PHOTO_REMOVED', 'PHARMACY', id, { photoId }, req);
+    res.json({ ok: true });
+  })
+);
+
+// GET /api/pharmacies/:id/qr.png — QR code à imprimer menant à la fiche publique
+router.get(
+  '/:id/qr.png',
+  asyncHandler(async (req, res) => {
+    const id = intOrNull(req.params.id);
+    const pharm = db.prepare('SELECT id FROM pharmacy WHERE id = ?').get(id);
+    if (!pharm) return notFound(res, 'Pharmacie introuvable.');
+    const base = (process.env.APP_URL || '').replace(/\/+$/, '') || `${req.protocol}://${req.get('host')}`;
+    const png = await QRCode.toBuffer(`${base}/pharmacies/${id}`, { width: 512, margin: 2 });
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.send(png);
+  })
+);
 
 export default router;

@@ -4,9 +4,11 @@ import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth, useToast } from '../AuthContext.jsx';
 import { api, formatNumber } from '../api.js';
 import { Avatar } from './ui.jsx';
+import { useLang } from '../i18n.jsx';
 
 export default function Layout({ children }) {
   const { user, logout } = useAuth();
+  const { lang, toggle: toggleLang, t } = useLang();
   const { toast } = useToast();
   const navigate = useNavigate();
   const [meta, setMeta] = useState(null);
@@ -50,7 +52,7 @@ export default function Layout({ children }) {
     <>
       {meta?.demoMode && (
         <div className="notice demo">
-          <strong>DONNÉE DE DÉMONSTRATION</strong> — prix, pharmacies et utilisateurs fictifs. Aucune donnée réelle.
+          <strong>{t('demoStrong')}</strong> {t('demoText')}
         </div>
       )}
       <header className="app-header">
@@ -58,17 +60,17 @@ export default function Layout({ children }) {
           <form className="header-search" onSubmit={submitSearch} role="search">
             <input
               type="search"
-              placeholder="Quel médicament recherchez-vous ?"
+              placeholder={t('searchMedicine')}
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              aria-label="Rechercher un médicament"
+              aria-label={t('searchMedicine')}
             />
           </form>
           <Link to="/" className="brand" aria-label="MediList — accueil">
             <img className="brand-logo" src="/logo-mark.png" alt="Logo MediList" width="40" height="40" />
             <span>
               MediList
-              <small>Initiative citoyenne pour un avenir radieux</small>
+              <small>{t('tagline')}</small>
             </span>
           </Link>
           <div className="header-actions">
@@ -81,8 +83,17 @@ export default function Layout({ children }) {
             >
               {theme === 'dark' ? '☀️' : '🌙'}
             </button>
-            <Link to="/carte" className="btn ghost small desktop-only">🗺 Carte</Link>
-            <Link to="/publier" className="btn primary small desktop-only">+ Partager un prix</Link>
+            <button
+              type="button"
+              className="btn ghost small"
+              onClick={toggleLang}
+              aria-label={lang === 'fr' ? 'Switch to English' : 'Passer en français'}
+              title={lang === 'fr' ? 'English version' : 'Version française'}
+            >
+              🌐 {lang === 'fr' ? 'EN' : 'FR'}
+            </button>
+            <Link to="/carte" className="btn ghost small desktop-only">{t('map')}</Link>
+            <Link to="/publier" className="btn primary small desktop-only">{t('sharePrice')}</Link>
             {user ? (
               <>
                 <Link to="/notifications" className="icon-btn" aria-label="Notifications" style={{ position: 'relative' }}>
@@ -92,8 +103,8 @@ export default function Layout({ children }) {
               </>
             ) : (
               <>
-                <Link to="/connexion" className="btn ghost small">Connexion</Link>
-                <Link to="/inscription" className="btn outline small">Inscription</Link>
+                <Link to="/connexion" className="btn ghost small">{t('signIn')}</Link>
+                <Link to="/inscription" className="btn outline small">{t('signUp')}</Link>
               </>
             )}
           </div>
@@ -103,9 +114,7 @@ export default function Layout({ children }) {
       <main>{children}</main>
 
       <div className="notice disclaimer">
-        Les prix affichés sont des <strong>informations communautaires</strong>. Vérifiez toujours auprès de la pharmacie ou d'un
-        professionnel de santé. MediList n'est ni une pharmacie en ligne, ni un service de diagnostic, de prescription ou de
-        recommandation médicale personnalisée.
+        {t('disclaimer')}
       </div>
 
       <footer className="footer">
@@ -113,14 +122,14 @@ export default function Layout({ children }) {
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
             <div>
               <strong><img className="footer-logo" src="/logo-mark.png" alt="" width="26" height="26" /> MediList</strong>
-              <div>Initiative citoyenne pour un avenir radieux</div>
-              <div>Trouver un prix → partager un prix → vérifier l'information → comparer les prix.</div>
+              <div>{t('tagline')}</div>
+              <div>{t('footerTagline2')}</div>
             </div>
             <div>
-              <div><Link to="/">Accueil</Link> · <Link to="/rechercher">Recherche</Link> · <Link to="/communaute">Communauté</Link></div>
-              <div><Link to="/publier">Partager un prix</Link> · <Link to="/pharmacies">Pharmacies</Link> · <Link to="/carte">🗺 Carte</Link></div>
-              <div><Link to="/conditions">Conditions d’utilisation</Link></div>
-              {user && <div><Link to="/profil">Mon profil</Link> · <a href="#logout" onClick={(e) => { e.preventDefault(); doLogout(); }}>Déconnexion</a></div>}
+              <div><Link to="/">{t('home')}</Link> · <Link to="/rechercher">{t('searchNav')}</Link> · <Link to="/communaute">{t('community')}</Link></div>
+              <div><Link to="/publier">{t('sharePrice')}</Link> · <Link to="/pharmacies">Pharmacies</Link> · <Link to="/carte">{t('map')}</Link></div>
+              <div><Link to="/conditions">{t('terms')}</Link></div>
+              {user && <div><Link to="/profil">{t('profile')}</Link> · <a href="#logout" onClick={(e) => { e.preventDefault(); doLogout(); }}>Déconnexion</a></div>}
             </div>
           </div>
           <div className="divider" />
@@ -129,12 +138,12 @@ export default function Layout({ children }) {
       </footer>
 
       <nav className="bottom-nav mobile-only">
-        <NavLink to="/" end> <span className="ico">🏠</span>Accueil</NavLink>
-        <NavLink to="/rechercher"><span className="ico">🔎</span>Rechercher</NavLink>
-        <NavLink to="/publier"><span className="ico">＋</span>Publier</NavLink>
-        <NavLink to="/carte"><span className="ico">🗺</span>Carte</NavLink>
-        <NavLink to="/communaute"><span className="ico">💬</span>Communauté</NavLink>
-        <NavLink to={user ? '/profil' : '/connexion'}><span className="ico">👤</span>{user ? 'Profil' : 'Connexion'}</NavLink>
+        <NavLink to="/" end> <span className="ico">🏠</span>{t('home')}</NavLink>
+        <NavLink to="/rechercher"><span className="ico">🔎</span>{t('searchNav')}</NavLink>
+        <NavLink to="/publier"><span className="ico">＋</span>{t('publish')}</NavLink>
+        <NavLink to="/carte"><span className="ico">🗺</span>{t('map')}</NavLink>
+        <NavLink to="/communaute"><span className="ico">💬</span>{t('community')}</NavLink>
+        <NavLink to={user ? '/profil' : '/connexion'}><span className="ico">👤</span>{user ? t('profile') : t('connexion')}</NavLink>
       </nav>
 
       {toast && <div className={`toast ${toast.type}`} role="status">{toast.message}</div>}

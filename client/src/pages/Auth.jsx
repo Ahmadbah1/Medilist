@@ -5,6 +5,7 @@ import { api } from '../api.js';
 import { useAuth, useToast } from '../AuthContext.jsx';
 import { Field, DemoBadge } from '../components/ui.jsx';
 import { PasswordInput, PasswordStrength } from '../components/fields.jsx';
+import { useLang } from '../i18n.jsx';
 
 // Bouton « Continuer avec Google » — affiché uniquement si le serveur a
 // GOOGLE_CLIENT_ID/SECRET configurés (voir /api/meta -> googleAuth).
@@ -31,6 +32,7 @@ function GoogleButton({ label }) {
 }
 
 export function Login() {
+  const { t } = useLang();
   const { login } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -53,12 +55,12 @@ export function Login() {
 
   return (
     <div className="container" style={{ maxWidth: 480 }}>
-      <div className="page-head center"><img className="auth-logo" src="/logo-full.png" alt="Logo MediList" width="92" height="89" /><h1>Connexion</h1><p className="muted">Retrouvez vos prix, contributions et notifications.</p></div>
+      <div className="page-head center"><img className="auth-logo" src="/logo-full.png" alt="Logo MediList" width="92" height="89" /><h1>{t('loginTitle')}</h1><p className="muted">{t('loginSubtitle')}</p></div>
       <form className="card" onSubmit={submit}>
-        <Field label="E-mail ou nom d'utilisateur" required>
+        <Field label={t('identifier')} required>
           <input value={identifier} onChange={(e) => setIdentifier(e.target.value)} autoComplete="username" required />
         </Field>
-        <Field label="Mot de passe" required>
+        <Field label={t('password')} required>
           <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
         </Field>
         {oauthError && (
@@ -69,11 +71,11 @@ export function Login() {
           </div>
         )}
         {error && <div className="error-text" role="alert">{error}</div>}
-        <button className="btn primary block mt" disabled={busy}>{busy ? 'Connexion…' : 'Se connecter'}</button>
+        <button className="btn primary block mt" disabled={busy}>{busy ? t('signingIn') : t('signInBtn')}</button>
         <GoogleButton label="Continuer avec Google" />
         <p className="help center mt">
-          <Link to="/mot-de-passe-oublie">Mot de passe oublié ?</Link><br />
-          Pas encore de compte ? <Link to="/inscription">Créer un compte gratuit</Link>
+          <Link to="/mot-de-passe-oublie">{t('forgotPasswordLink')}</Link><br />
+          {t('noAccountYet')} <Link to="/inscription">{t('createFreeAccount')}</Link>
         </p>
         <div className="divider" />
         <p className="help center"><DemoBadge /> Comptes de démonstration (mot de passe <code>demo12345</code>) : <code>member</code>, <code>trustedcontributor</code>, <code>pharmacienne</code>, <code>moderator</code>, <code>admin</code>, <code>superadmin</code>.</p>
@@ -83,6 +85,7 @@ export function Login() {
 }
 
 export function Register() {
+  const { t } = useLang();
   const { register } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -127,7 +130,7 @@ export function Register() {
 
   return (
     <div className="container" style={{ maxWidth: 520 }}>
-      <div className="page-head center"><img className="auth-logo" src="/logo-full.png" alt="Logo MediList" width="92" height="89" /><h1>Créer un compte</h1><p className="muted">Gratuit. Publiez des prix, confirmez ceux des autres, suivez des médicaments et recevez des notifications.</p></div>
+      <div className="page-head center"><img className="auth-logo" src="/logo-full.png" alt="Logo MediList" width="92" height="89" /><h1>{t('registerTitle')}</h1><p className="muted">{t('registerSubtitle')}</p></div>
       {done ? (
         <div className="card center">
           <h2>Compte créé 🎉</h2>
@@ -168,9 +171,9 @@ export function Register() {
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required />
           <span>J’accepte les <Link to="/conditions" target="_blank" rel="noreferrer">conditions d’utilisation</Link> de MediList.</span>
         </label>
-        <button className="btn primary block mt" disabled={busy}>{busy ? 'Création…' : 'Créer mon compte'}</button>
-        <GoogleButton label="Créer mon compte avec Google" />
-        <p className="help center mt">Déjà membre ? <Link to="/connexion">Se connecter</Link></p>
+        <button className="btn primary block mt" disabled={busy}>{busy ? t('creatingAccount') : t('createAccount')}</button>
+        <GoogleButton label={t('googleRegister')} />
+        <p className="help center mt">{t('alreadyMember')} <Link to="/connexion">{t('signInBtn')}</Link></p>
       </form>
       )}
     </div>
@@ -178,6 +181,7 @@ export function Register() {
 }
 
 export function ForgotPassword() {
+  const { t } = useLang();
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
   const [devToken, setDevToken] = useState('');
@@ -194,7 +198,7 @@ export function ForgotPassword() {
 
   return (
     <div className="container" style={{ maxWidth: 480 }}>
-      <div className="page-head center"><img className="auth-logo" src="/logo-full.png" alt="Logo MediList" width="92" height="89" /><h1>Mot de passe oublié</h1></div>
+      <div className="page-head center"><img className="auth-logo" src="/logo-full.png" alt="Logo MediList" width="92" height="89" /><h1>{t('forgotTitle')}</h1></div>
       <form className="card" onSubmit={submit}>
         <Field label="E-mail" required>
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />

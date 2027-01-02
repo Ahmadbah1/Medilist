@@ -234,4 +234,98 @@ router.put(
   })
 );
 
+
+// GET /api/admin/analytics — séries 30 jours + top médicaments (graphiques dashboard)
+router.get(
+  '/analytics',
+  asyncHandler((req, res) => {
+    const seriesFor = (table) => {
+      const rows = db
+        .prepare(`SELECT date(createdAt) AS d, COUNT(*) AS n FROM ${table}
+                   WHERE createdAt >= date('now', '-29 days') GROUP BY d ORDER BY d`)
+        .all();
+      const byDay = new Map(rows.map((r) => [r.d, r.n]));
+      const out = [];
+      for (let i = 29; i >= 0; i--) {
+        const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+        out.push({ d, n: byDay.get(d) || 0 });
+      }
+      return out;
+    };
+    const topMedicines = db
+      .prepare(
+        `SELECT m.id, m.commercialName, COUNT(*) AS n
+           FROM price_report pr JOIN medicine m ON m.id = pr.medicineId
+          WHERE pr.status = 'ACTIVE'
+          GROUP BY m.id ORDER BY n DESC LIMIT 8`
+      )
+      .all();
+    res.json({
+      series: {
+        reports: seriesFor('price_report'),
+        registrations: seriesFor('users'),
+        comments: seriesFor('comment'),
+        posts: seriesFor('post')
+      },
+      topMedicines
+    });
+  })
+);
+
+function csvEscape(v) {
+  const s = String(v ?? '');
+  return /[";\n]/.test(s) ? '"' + s.replaceAll('"', '""') + '"' : s;
+}
+function sendCsv(res, filename, header, rows) {
+  const body = '\ufeff' + [header.join(';'), ...rows.map((r) => r.map(csvEscape).join(';'))].join('\r\n') + '\r\n';
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.send(body);
+}
+
+// GET /api/admin/export/prices.csv — export des relevés actifs (tableur)
+router.get(
+  '/export/prices.csv',
+  asyncHandler((req, res) => {
+    const rows = db
+      .prepare(
+        `SELECT pr.id, m.commercialName, m.activeIngredient, m.dosage, m.dosageUnit,
+                p.name AS pharmacyName, c.name AS cityName, r.name AS regionName,
+                pr.price, pr.currency, pr.priceType, pr.availability, pr.observedAt,
+                pr.status, pr.trustScore, u.username AS author, pr.createdAt
+           FROM price_report pr
+           JOIN medicine m ON m.id = pr.medicineId
+           JOIN pharmacy p ON p.id = pr.pharmacyId
+           LEFT JOIN city c ON c.id = p.cityId
+           LEFT JOIN region r ON r.id = p.regionId
+           JOIN users u ON u.id = pr.authorId
+          ORDER BY pr.observedAt DESC`
+      )
+      .all();
+    const stamp = new Date().toISOString().slice(0, 10);
+    sendCsv(res, `medilist-prix-${stamp}.csv`,
+      ['id', 'medicament', 'principe_actif', 'dosage', 'unite', 'pharmacie', 'localite', 'region', 'prix', 'devise', 'type_prix', 'disponibilite', 'date_observation', 'statut', 'trust_score', 'auteur', 'cree_le'],
+      rows.map((r) => [r.id, r.commercialName, r.activeIngredient, r.dosage, r.dosageUnit, r.pharmacyName, r.cityName, r.regionName, r.price, r.currency, r.priceType, r.availability, r.observedAt, r.status, r.trustScore, r.author, r.createdAt]));
+  })
+);
+
+// GET /api/admin/export/users.csv — export des comptes (ADMIN uniquement)
+router.get(
+  '/export/users.csv',
+  asyncHandler((req, res) => {
+    const rows = db
+      .prepare(
+        `SELECT u.id, u.username, u.email, u.role, u.status, u.reputationScore, u.emailVerified,
+                c.name AS cityName, u.createdAt, u.lastLoginAt
+           FROM users u LEFT JOIN city c ON c.id = u.cityId
+          ORDER BY u.createdAt DESC`
+      )
+      .all();
+    const stamp = new Date().toISOString().slice(0, 10);
+    sendCsv(res, `medilist-utilisateurs-${stamp}.csv`,
+      ['id', 'pseudo', 'email', 'role', 'statut', 'reputation', 'email_verifie', 'localite', 'cree_le', 'derniere_connexion'],
+      rows.map((r) => [r.id, r.username, r.email, r.role, r.status, r.reputationScore, r.emailVerified ? 'oui' : 'non', r.cityName, r.createdAt, r.lastLoginAt]));
+  })
+);
+
 export default router;

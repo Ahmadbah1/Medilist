@@ -4,8 +4,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api, formatPrice, formatNumber, timeAgo } from '../api.js';
 import { useAsync } from '../hooks.js';
 import { Loading, EmptyState, PriceRow, TrustBadge, PriceTag, FreshBadge } from '../components/ui.jsx';
+import { useLang } from '../i18n.jsx';
 
 export default function Home() {
+  const { t } = useLang();
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const { data, loading } = useAsync(() => api.get('/stats'), []);
@@ -26,19 +28,19 @@ export default function Home() {
       <section className="hero">
         <img className="hero-logo" src="/logo-full.png" alt="Logo MediList — capsule rouge et blanche sur fond vert" width="128" height="124" />
         <h1>MEDILIST</h1>
-        <div className="slogan">Initiative citoyenne pour un avenir radieux</div>
+        <div className="slogan">{t('tagline')}</div>
         <form className="search-box" onSubmit={submit} role="search">
           <input
             type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Quel médicament recherchez-vous ?"
-            aria-label="Quel médicament recherchez-vous ?"
+            placeholder={t('searchMedicine')}
+            aria-label={t('searchMedicine')}
           />
-          <button type="submit">RECHERCHER</button>
+          <button type="submit">{t('search')}</button>
         </form>
         <div className="mt">
-          <Link to="/publier" className="btn outline" style={{ background: '#fff' }}>+ Partager un prix</Link>
+          <Link to="/publier" className="btn outline" style={{ background: '#fff' }}>{t('sharePrice')}</Link>
         </div>
       </section>
 
@@ -47,19 +49,19 @@ export default function Home() {
           <>
             <section className="section">
               <div className="stat-grid">
-                <div className="card kpi"><div className="n">{formatNumber(stats.medicines)}</div><div className="l">Médicaments référencés</div></div>
-                <div className="card kpi"><div className="n">{formatNumber(stats.priceReports)}</div><div className="l">Relevés de prix</div></div>
-                <div className="card kpi"><div className="n">{formatNumber(stats.pharmacies)}</div><div className="l">Pharmacies</div></div>
-                <div className="card kpi"><div className="n">{formatNumber(stats.users)}</div><div className="l">Utilisateurs</div></div>
+                <div className="card kpi"><div className="n">{formatNumber(stats.medicines)}</div><div className="l">{t('statMedicines')}</div></div>
+                <div className="card kpi"><div className="n">{formatNumber(stats.priceReports)}</div><div className="l">{t('statReports')}</div></div>
+                <div className="card kpi"><div className="n">{formatNumber(stats.pharmacies)}</div><div className="l">{t('statPharmacies')}</div></div>
+                <div className="card kpi"><div className="n">{formatNumber(stats.users)}</div><div className="l">{t('statUsers')}</div></div>
               </div>
             </section>
 
             <section className="section">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                <h2>Prix récents</h2>
-                <Link to="/rechercher">Tout rechercher →</Link>
+                <h2>{t('recentPrices')}</h2>
+                <Link to="/rechercher">{t('searchEverything')}</Link>
               </div>
-              {recent.length === 0 ? <EmptyState>Aucun prix récent</EmptyState> : (
+              {recent.length === 0 ? <EmptyState>{t('noRecentPrices')}</EmptyState> : (
                 <div className="grid" style={{ gap: 10 }}>
                   {recent.map((r) => (
                     <div key={r.id}>
@@ -85,22 +87,22 @@ export default function Home() {
             </section>
 
             <section className="section">
-              <h2>Médicaments populaires</h2>
+              <h2>{t('popularMedicines')}</h2>
               <div className="grid cols-2">
                 {popular.map((m) => (
                   <Link key={m.id} to={`/medicaments/${m.id}`} className="card" style={{ color: 'inherit' }}>
                     <strong>{m.commercialName}</strong>
                     <div className="muted small">{m.dosage} {m.dosageUnit}</div>
-                    <div className="mt"><span className="badge green">{formatNumber(m.n)} relevés</span></div>
+                    <div className="mt"><span className="badge green">{formatNumber(m.n)} {t('reportsWord')}</span></div>
                   </Link>
                 ))}
               </div>
             </section>
 
             <section className="section">
-              <h2>Contributions récentes</h2>
+              <h2>{t('recentContributions')}</h2>
               <div className="card">
-                {contributions.length === 0 && <div className="muted">Aucune contribution pour le moment.</div>}
+                {contributions.length === 0 && <div className="muted">{t('noContributions')}</div>}
                 {contributions.map((c) => (
                   <div key={c.id} className="notif-item">
                     <div style={{ flex: 1 }}>
@@ -108,7 +110,7 @@ export default function Home() {
                         <Link to={`/medicaments/${c.medicineId}`}><strong>{c.commercialName}</strong></Link>
                         {' '}<span className="price-value">{formatPrice(c.price)}</span>
                       </div>
-                      <small className="muted">{c.pharmacyName} · par {c.username} · {timeAgo(c.createdAt)}</small>
+                      <small className="muted">{c.pharmacyName} · {t('by')} {c.username} · {timeAgo(c.createdAt)}</small>
                     </div>
                     <TrustBadge score={c.trustScore} trust={{ key: trustKey(c.trustScore) }} />
                   </div>
@@ -117,16 +119,16 @@ export default function Home() {
             </section>
 
             <section className="section">
-              <h2>Villes couvertes</h2>
+              <h2>{t('coveredLocalities')}</h2>
               <div className="grid cols-2">
                 {cities.map((c) => (
                   <div key={c.id} className="card" style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span><strong>{c.name}</strong> <span className="muted small">· {c.region}</span></span>
-                    <span className="badge green">{formatNumber(c.n)} prix</span>
+                    <span className="badge green">{formatNumber(c.n)} {t('pricesWord')}</span>
                   </div>
                 ))}
               </div>
-              <div className="mt"><Link to="/pharmacies">Voir toutes les pharmacies →</Link></div>
+              <div className="mt"><Link to="/pharmacies">{t('seeAllPharmacies')}</Link></div>
             </section>
           </>
         )}

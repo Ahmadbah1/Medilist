@@ -57,6 +57,11 @@ for (const [col, def] of Object.entries(PROFILE_COLUMNS)) {
 // Migration douce : toutes les localités du Cameroun dans les menus déroulants
 try { ensureLocalities(db, slugify); } catch { /* les régions/forage existent au seed */ }
 
+// Migration douce : horaires spéciaux/fériés des pharmacies
+if (!db.prepare('PRAGMA table_info(pharmacy)').all().some((c) => c.name === 'openingHoursSpecial')) {
+  db.exec('ALTER TABLE pharmacy ADD COLUMN openingHoursSpecial TEXT');
+}
+
 // ---------------------------------------------------------------------------
 // Configuration par défaut (seuils configurables)
 // ---------------------------------------------------------------------------

@@ -11,6 +11,7 @@ import { priceReportRows, postRows } from '../queries.js';
 import { recalculateReputation } from '../trust.js';
 import { UPLOAD_DIR, upload } from '../uploads.js';
 import { isMailConfigured, sendEmailChangeEmail, verifyUrlFor } from '../mail.js';
+import { sendWeeklyDigestToUser } from '../digest.js';
 
 const router = Router();
 const AVATAR_DIR = join(UPLOAD_DIR, 'avatars');
@@ -292,6 +293,36 @@ router.put(
     }
     logAudit(req.user.id, 'PREFERENCES_UPDATED', 'USER', req.user.id, null, req);
     res.json({ ok: true, user: ownUser(freshUser(req.user.id)) });
+  })
+);
+
+// POST /api/me/digest — récapitulatif hebdomadaire des baisses de prix de
+// la localité de l'utilisateur (envoi à la demande ; voir aussi le cron
+// hebdomadaire server/digest.js). Anti-doublon : 1 envoi par semaine.
+router.post(
+  '/digest',
+  authRequired,
+  asyncHandler(async (req, res) => {
+    const user = freshUser(req.user.id);
+    const r = await sendWeeklyDigestToUser(user, req);
+    if (r.reason === 'no-city') {
+      return badRequest(res, 'Renseignez d’abord votre localité dans « Modifier profil » pour recevoir le récapitulatif de votre ville.');
+    }
+    if (r.reason === 'notifications-disabled') {
+      return badRequest(res, 'Vos « Alertes prix » sont désactivées (onglet Préférences) : réactivez-les pour recevoir le digest.');
+    }
+    if (r.reason === 'email-not-verified') {
+      return badRequest(res, 'Vérifiez d’abord votre adresse e-mail (bannière sur votre profil) pour recevoir le digest.');
+    }
+    if (r.reason === 'already-sent') {
+      return res.json({ ok: true, alreadySent: true, weekStart: r.weekStart, message: 'Vous avez déjà reçu le récapitulatif de cette semaine.' });
+    }
+    if (r.reason === 'no-drops') {
+      return res.json({ ok: true, noDrops: true, message: 'Aucune baisse de prix relevée cette semaine dans votre localité.' });
+    }
+    if (!r.ok) return badRequest(res, 'L’envoi du récapitulatif a échoué, réessayez plus tard.');
+    logAudit(user.id, 'WEEKLY_DIGEST_SENT', 'USER', user.id, { drops: r.drops.length }, req);
+    res.json({ ok: true, sent: true, weekStart: r.weekStart, drops: r.drops, message: `Récapitulatif envoyé : ${r.drops.length} baisse(s) de prix dans votre localité.` });
   })
 );
 

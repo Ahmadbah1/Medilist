@@ -8,8 +8,10 @@ import { useToast } from '../AuthContext.jsx';
 import { useAsync } from '../hooks.js';
 import { Loading, EmptyState, VerifiedBadge, DemoBadge } from '../components/ui.jsx';
 import PharmacyMap from '../components/PharmacyMap.jsx';
+import { useLang } from '../i18n.jsx';
 
 export default function MapPage() {
+  const { t } = useLang();
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [q, setQ] = useState('');
@@ -86,11 +88,8 @@ export default function MapPage() {
     <div className="container">
       <div className="page-head">
         <div className="breadcrumb"><Link to="/">Accueil</Link> › <Link to="/pharmacies">Pharmacies</Link> › Carte</div>
-        <h1>🗺 Carte des pharmacies</h1>
-        <p className="muted">
-          Toutes les pharmacies géolocalisées du Cameroun sur une seule carte. Cliquez un marqueur ou une
-          pharmacie de la liste pour ouvrir sa fiche et lancer l’itinéraire.
-        </p>
+        <h1>{t('mapTitle')}</h1>
+        <p className="muted">{t('mapSubtitle')}</p>
       </div>
 
       <div className="card mb" style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -98,13 +97,13 @@ export default function MapPage() {
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Rechercher une pharmacie, une localité, un quartier…"
+          placeholder={t('searchMapPlaceholder')}
           aria-label="Rechercher sur la carte"
           style={{ flex: '1 1 260px', width: 'auto' }}
         />
         {!coords ? (
           <button type="button" className="btn primary small" onClick={locate} disabled={locating}>
-            {locating ? 'Localisation…' : '📍 Me géolocaliser'}
+            {locating ? 'Localisation…' : t('locateMe')}
           </button>
         ) : (
           <>
@@ -112,7 +111,7 @@ export default function MapPage() {
             <button type="button" className="btn ghost small" onClick={() => setCoords(null)}>✕ Masquer ma position</button>
           </>
         )}
-        <Link className="btn outline small" to="/pharmacies">📋 Voir la liste</Link>
+        <Link className="btn outline small" to="/pharmacies">{t('viewList')}</Link>
       </div>
 
       {!data ? <Loading /> : localisees.length === 0 ? (

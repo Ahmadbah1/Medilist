@@ -10,7 +10,8 @@
     "seed": "node server/seed.js",
     "build": "vite build client --outDir dist --emptyOutDir",
     "client-dev": "vite client",
-    "test": "node tests/e2e.js"
+    "test": "node tests/e2e.js",
+    "digest": "node server/digest.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -20,6 +21,7 @@
     "leaflet": "^1.9.4",
     "multer": "^2.5.0",
     "nodemailer": "^11.4.1",
+    "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.28.0"

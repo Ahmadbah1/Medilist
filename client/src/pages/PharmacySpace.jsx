@@ -129,7 +129,7 @@ function PharmacyManage({ pharmacyId, onChanged }) {
         <Link className="btn ghost small" to={`/pharmacies/${p.id}`}>Page publique</Link>
       </div>
       <div className="tabs mt">
-        {['fiche', 'stats', 'prix', 'membres', 'signalements'].map((t) => (
+        {['fiche', 'photos', 'stats', 'prix', 'membres', 'signalements'].map((t) => (
           <button key={t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}</button>
         ))}
       </div>
@@ -154,6 +154,7 @@ function PharmacyManage({ pharmacyId, onChanged }) {
           <Link className="btn primary" to={`/publier?pharmacyId=${p.id}`}>+ Partager un prix pour cette pharmacie</Link>
         </div>
       )}
+      {tab === 'photos' && <PharmacyPhotos pharmacyId={p.id} onChanged={onChanged} />}
       {tab === 'membres' && <Members pharmacyId={p.id} members={data.members} onChanged={onChanged} />}
       {tab === 'signalements' && <PharmacyReports pharmacyId={p.id} />}
     </>
@@ -164,7 +165,7 @@ function EditPharmacy({ pharmacy, city, region, neighborhood, onSaved }) {
   const { showToast } = useToast();
   const [form, setForm] = useState({
     name: pharmacy.name || '', address: pharmacy.address || '', phone: pharmacy.phone || '', email: pharmacy.email || '',
-    openingHours: pharmacy.openingHours || '', description: pharmacy.description || '',
+    openingHours: pharmacy.openingHours || '', openingHoursSpecial: pharmacy.openingHoursSpecial || '', description: pharmacy.description || '',
     latitude: pharmacy.latitude ?? '', longitude: pharmacy.longitude ?? ''
   });
   const [regionId, setRegionId] = useState(region?.id || null);
@@ -211,11 +212,101 @@ function EditPharmacy({ pharmacy, city, region, neighborhood, onSaved }) {
         <Field label="Longitude (facultatif)"><input value={form.longitude} onChange={(e) => set('longitude', e.target.value)} inputMode="decimal" /></Field>
       </div>
       <button type="button" className="btn outline small" onClick={fillMyPosition}>📍 Utiliser ma position actuelle</button>
-      <Field label="Horaires d'ouverture"><input value={form.openingHours} onChange={(e) => set('openingHours', e.target.value)} /></Field>
+      <Field label="Horaires d'ouverture"><input value={form.openingHours} onChange={(e) => set('openingHours', e.target.value)} placeholder="Ex. Lun–Sam 08h–20h" /></Field>
+      <Field label="Jours fériés & horaires spéciaux" help="Affiché sur la fiche publique (ex. « Fériés : 09h–13h », « Fermé le 1er janvier »)."><textarea rows={2} value={form.openingHoursSpecial} onChange={(e) => set('openingHoursSpecial', e.target.value)} placeholder="Ex. Jours fériés : 09h–13h · 25 décembre : fermé" /></Field>
       <Field label="Description"><textarea value={form.description} onChange={(e) => set('description', e.target.value)} /></Field>
       {error && <div className="error-text">{error}</div>}
       <button className="btn primary mt">Enregistrer la fiche</button>
     </form>
+  );
+}
+
+
+function PharmacyPhotos({ pharmacyId, onChanged }) {
+  const { showToast } = useToast();
+  const [tick, setTick] = useState(0);
+  const { data, loading } = useAsync(() => api.get(`/pharmacies/${pharmacyId}/photos`), [pharmacyId, tick]);
+  const [type, setType] = useState('FRONT');
+  const [caption, setCaption] = useState('');
+  const [externalUrl, setExternalUrl] = useState('');
+  const [file, setFile] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const photos = data?.photos || [];
+
+  async function add(e) {
+    e.preventDefault();
+    setBusy(true); setError('');
+    try {
+      if (file) {
+        const fd = new FormData();
+        fd.append('photo', file);
+        fd.append('type', type);
+        if (caption.trim()) fd.append('caption', caption.trim());
+        await api.postForm(`/pharmacies/${pharmacyId}/photos`, fd);
+      } else {
+        await api.post(`/pharmacies/${pharmacyId}/photos`, { type, externalUrl: externalUrl.trim(), caption: caption.trim() || undefined });
+      }
+      showToast('Photo ajoutée à la fiche publique.', 'success');
+      setExternalUrl(''); setCaption(''); setFile(null);
+      setTick((t) => t + 1);
+      onChanged?.();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
+  async function remove(photoId) {
+    try {
+      await api.del(`/pharmacies/${pharmacyId}/photos/${photoId}`);
+      showToast('Photo retirée.');
+      setTick((t) => t + 1);
+      onChanged?.();
+    } catch (e) { showToast(e.message, 'error'); }
+  }
+
+  return (
+    <div>
+      <div className="card mb">
+        <h3>📸 Photos visibles sur la fiche publique</h3>
+        {loading ? <Loading /> : photos.length === 0 ? (
+          <p className="muted">Aucune photo pour le moment — ajoutez la devanture de la pharmacie ci-dessous.</p>
+        ) : (
+          <div className="pharmacy-gallery">
+            {photos.map((ph) => (
+              <figure key={ph.id}>
+                <img src={ph.url} alt={ph.caption || 'Photo de la pharmacie'} loading="lazy" />
+                <figcaption>{ph.type === 'FRONT' ? '🏪 Devanture' : ph.type === 'INTERIOR' ? '🧴 Intérieur' : '📷 Photo'}{ph.caption ? ` — ${ph.caption}` : ''}{ph.source === 'url' ? ' · web (Google Maps)' : ''}</figcaption>
+                <button type="button" className="btn ghost small mt" onClick={() => remove(ph.id)}>Retirer</button>
+              </figure>
+            ))}
+          </div>
+        )}
+      </div>
+      <form className="card" onSubmit={add}>
+        <h3>Ajouter une photo</h3>
+        <p className="help">
+          Deux possibilités : <strong>téléverser un fichier</strong> (JPG/PNG/WebP), ou <strong>coller l’URL d’une photo
+          existante</strong> — par exemple la photo de la fiche Google Maps de la pharmacie (clic droit sur la photo →
+          « Copier l’adresse de l’image »). Les administrateurs peuvent aussi ajouter ces visuels.
+        </p>
+        <div className="field-row">
+          <Field label="Type de photo">
+            <select value={type} onChange={(e) => setType(e.target.value)}>
+              <option value="FRONT">🏪 Devanture</option>
+              <option value="INTERIOR">🧴 Intérieur / rayon</option>
+              <option value="OTHER">📷 Autre</option>
+            </select>
+          </Field>
+          <Field label="Légende (optionnel)"><input value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={200} placeholder="Ex. Entrée principale" /></Field>
+        </div>
+        <Field label="Fichier photo (téléversement)"><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] || null)} /></Field>
+        <Field label="… ou URL d’une photo (Google Maps / web)"><input value={externalUrl} onChange={(e) => setExternalUrl(e.target.value)} placeholder="https://…" /></Field>
+        {error && <div className="error-text">{error}</div>}
+        <button className="btn primary small mt" disabled={busy || (!file && !externalUrl.trim())}>
+          {busy ? 'Envoi…' : '📷 Ajouter la photo'}
+        </button>
+      </form>
+    </div>
   );
 }
 

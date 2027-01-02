@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, formatNumber, timeAgo, formatPrice } from '../api.js';
 import { useAuth, useToast } from '../AuthContext.jsx';
 import { useAsync } from '../hooks.js';
-import { Loading, EmptyState, Avatar, RoleBadge, Field, TrustBadge, DemoBadge, Modal } from '../components/ui.jsx';
+import { Loading, EmptyState, Avatar, RoleBadge, Field, TrustBadge, DemoBadge, Modal, ContributorBadge } from '../components/ui.jsx';
 import { PasswordInput, PasswordStrength } from '../components/fields.jsx';
 import PriceCard from '../components/PriceCard.jsx';
 import ReportModal from '../components/ReportModal.jsx';
@@ -48,7 +48,7 @@ export default function Profile() {
             <button type="button" className="avatar-cam-btn" title="Changer ma photo de profil" aria-label="Changer ma photo de profil" onClick={() => setTab('settings')}>📷</button>
           </span>
           <div>
-            <h1 style={{ marginBottom: 2 }}>{user.displayName || user.username} <RoleBadge role={user.role} /></h1>
+            <h1 style={{ marginBottom: 2 }}>{user.displayName || user.username} <RoleBadge role={user.role} /> <ContributorBadge level={reputation?.level} showNew /></h1>
             <p className="muted" style={{ marginTop: 0 }}>@{user.username}</p>
             <div className="meta">
               <span className="m">⭐ Réputation : {user.reputationScore}</span>
@@ -814,7 +814,7 @@ export function PublicProfile() {
         <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
           <Avatar user={u} size={76} />
           <div>
-            <h1 style={{ marginBottom: 2 }}>{u.displayName || u.username} <RoleBadge role={u.role} /></h1>
+            <h1 style={{ marginBottom: 2 }}>{u.displayName || u.username} <RoleBadge role={u.role} /> <ContributorBadge level={data.reputation?.level} showNew /></h1>
             <p className="muted" style={{ marginTop: 0 }}>@{u.username}</p>
             <div className="meta">
               <span className="m">⭐ Réputation : {u.reputationScore}</span>

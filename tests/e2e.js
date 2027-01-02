@@ -520,6 +520,97 @@ try {
     check('Localités : choix d’une localité dans le profil -> 200', upd.status === 200 && upd.json.user?.cityName === 'Kribi', JSON.stringify(upd.json).slice(0, 160));
   }
 
+
+  // --- Alertes baisse de prix, digest localité, photos/QR pharmacie, badges, admin CSV ---
+  {
+    const dropLogCount = () => (serverLog.match(/PRICE_DROP/g) || []).length;
+    async function publishMed1(client, price) {
+      const f = new FormData();
+      f.append('medicineId', '1'); f.append('pharmacyId', '1'); f.append('price', String(price));
+      f.append('availability', 'AVAILABLE'); f.append('priceType', 'REGULAR');
+      f.append('observedAt', '2026-12-29 10:00:00');
+      return client.postForm('/prices', f);
+    }
+    const { client: pharmo } = await loginAs('pharmacienne');
+
+    // Suiveur vérifié du médicament 1 (meilleur prix seedé = 500)
+    const watcher = new Client();
+    let rr = await watcher.post('/auth/register', { username: 'veille.prix', email: 'veille.prix@exemple.cm', password: 'motdepasse42', consent: true });
+    if (rr.json.devToken) await watcher.post('/auth/verify-email', { token: rr.json.devToken });
+    rr = await watcher.post('/medicines/1/follow', {});
+    check('Alerte prix : suivi du médicament -> 200', rr.status === 200);
+
+    rr = await publishMed1(pharmo, 450);
+    check('Alerte prix : baisse publiée (450 < 500) -> 201', rr.status === 201, JSON.stringify(rr.json).slice(0, 150));
+    await new Promise((r) => setTimeout(r, 300));
+    rr = await watcher.get('/notifications?limit=100');
+    check('Alerte prix : notification « Baisse de prix » reçue', (rr.json.notifications || []).some((n) => n.type === 'FOLLOWED_MEDICINE_UPDATE' && (n.title || '').includes('Baisse de prix')));
+    check('Alerte prix : e-mail journalisé ([mail:stub] PRICE_DROP)', dropLogCount() >= 1, String(dropLogCount()));
+
+    const before = dropLogCount();
+    rr = await publishMed1(pharmo, 480);
+    await new Promise((r) => setTimeout(r, 300));
+    check('Alerte prix : prix non baissé -> pas de nouvel e-mail', rr.status === 201 && dropLogCount() === before, `${dropLogCount()} vs ${before}`);
+
+    // Digest hebdomadaire de localité
+    const geo2 = await fetch(`${BASE}/geography/regions`).then((r) => r.json());
+    const yaounde = geo2.regions.flatMap((r) => r.cities).find((c) => c.name === 'Yaoundé');
+    const dig = new Client();
+    rr = await dig.post('/auth/register', { username: 'digest.hebdo', email: 'digest.hebdo@exemple.cm', password: 'motdepasse42', consent: true });
+    if (rr.json.devToken) await dig.post('/auth/verify-email', { token: rr.json.devToken });
+    rr = await dig.post('/me/digest', {});
+    check('Digest : sans localité -> 400', rr.status === 400);
+    await dig.put('/me', { cityId: yaounde.id });
+    rr = await publishMed1(pharmo, 399);
+    check('Digest : nouvelle baisse publiée (399) -> 201', rr.status === 201);
+    rr = await dig.post('/me/digest', {});
+    check('Digest : récapitulatif envoyé avec baisses de Yaoundé', rr.status === 200 && rr.json.sent === true && (rr.json.drops || []).length >= 1, JSON.stringify(rr.json).slice(0, 220));
+    rr = await dig.post('/me/digest', {});
+    check('Digest : 2e envoi dans la même semaine refusé (déjà reçu)', rr.json.alreadySent === true);
+
+    // Photos de pharmacie + horaires fériés + QR code
+    const { client: adm } = await loginAs('admin');
+    const { client: memB, user: memUser } = await loginAs('member');
+    rr = await memB.post('/pharmacies/1/photos', { externalUrl: 'https://images.example.com/devanture.jpg' });
+    check('Photos pharmacie : membre non gestionnaire -> 403', rr.status === 403);
+    rr = await adm.post('/pharmacies/1/photos', { externalUrl: 'https://images.example.com/devanture.jpg', type: 'FRONT', caption: 'Devanture' });
+    check('Photos pharmacie : admin ajoute via URL (Google Maps/web) -> 201', rr.status === 201 && rr.json.photo?.source === 'url', JSON.stringify(rr.json).slice(0, 160));
+    const fd2 = new FormData();
+    fd2.append('photo', new Blob([PNG], { type: 'image/png' }), 'devanture.png');
+    fd2.append('type', 'FRONT');
+    rr = await adm.postForm('/pharmacies/1/photos', fd2);
+    check('Photos pharmacie : admin téléverse un fichier -> 201', rr.status === 201 && rr.json.photo?.source === 'upload', JSON.stringify(rr.json).slice(0, 160));
+    const uploadedPhotoId = rr.json.photo?.id;
+    const pf = await fetch(`${BASE}/pharmacy-photos/${uploadedPhotoId}/file`);
+    check('Photos pharmacie : fichier servi publiquement (png)', pf.status === 200 && (pf.headers.get('content-type') || '').includes('image/png'));
+    rr = await adm.put('/pharmacies/1', { openingHoursSpecial: 'Jours fériés : 09h–13h' });
+    check('Horaires fériés : mise à jour admin -> 200', rr.status === 200);
+    const det = await fetch(`${BASE}/pharmacies/1`).then((r) => r.json());
+    check('Fiche pharmacie : photos + horaires fériés exposés', (det.photos || []).some((p) => p.source === 'url') && det.pharmacy?.openingHoursSpecial?.includes('09h'));
+    rr = await adm.del(`/pharmacies/1/photos/${uploadedPhotoId}`);
+    const pf2 = await fetch(`${BASE}/pharmacy-photos/${uploadedPhotoId}/file`);
+    check('Photos pharmacie : retrait -> fichier 404', rr.status === 200 && pf2.status === 404);
+    const qr = await fetch(`${BASE}/pharmacies/1/qr.png`);
+    const qrBuf = await qr.arrayBuffer();
+    check('QR code pharmacie : PNG généré', qr.status === 200 && (qr.headers.get('content-type') || '').includes('image/png') && qrBuf.byteLength > 100);
+
+    // Badges contributeurs : niveau exposé sur les prix et le profil public
+    const med1 = await fetch(`${BASE}/medicines/1`).then((r) => r.json());
+    check('Badges : authorLevel présent sur les relevés', typeof med1.prices?.[0]?.authorLevel === 'string');
+    const pub = await fetch(`${BASE}/users/${memUser.id}`).then((r) => r.json());
+    check('Badges : niveau de réputation sur le profil public', typeof pub.reputation?.level === 'string', String(pub.reputation?.level));
+
+    // Admin : analytics + exports CSV
+    rr = await adm.get('/admin/analytics');
+    check('Admin analytics : séries 30 jours + top médicaments', rr.status === 200 && rr.json.series?.reports?.length === 30 && Array.isArray(rr.json.topMedicines));
+    rr = await memB.get('/admin/analytics');
+    check('Admin analytics : MEMBER -> 403', rr.status === 403);
+    rr = await adm.get('/admin/export/prices.csv');
+    check('Export CSV prix : en-têtes + lignes', rr.status === 200 && String(rr.text || '').includes('medicament') && String(rr.text || '').includes('trust_score'));
+    rr = await adm.get('/admin/export/users.csv');
+    check('Export CSV utilisateurs : en-têtes', rr.status === 200 && String(rr.text || '').includes('pseudo'));
+  }
+
 } catch (e) {
   failed++;
   console.error('Erreur pendant les tests :', e);

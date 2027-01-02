@@ -20,7 +20,18 @@ export default function Notifications() {
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [tick, setTick] = useState(0);
+  const [digestBusy, setDigestBusy] = useState(false);
   const { data, loading } = useAsync(() => api.get('/notifications?limit=100'), [tick]);
+
+  async function sendDigest() {
+    setDigestBusy(true);
+    try {
+      const r = await api.post('/me/digest', {});
+      showToast(r.message || 'Récapitulatif envoyé.', r.noDrops ? 'info' : 'success');
+      if (r.drops?.length) setTick((t) => t + 1);
+    } catch (e) { showToast(e.message, 'error'); }
+    finally { setDigestBusy(false); }
+  }
 
   async function markAllRead() {
     try { await api.post('/notifications/read', {}); setTick((t) => t + 1); }
@@ -47,6 +58,17 @@ export default function Notifications() {
       <div className="page-head">
         <h1>Notifications</h1>
         <p className="muted">{data?.unread || 0} non lue(s) — limitées pour éviter le spam.</p>
+      </div>
+      <div className="card mb">
+        <strong>📬 Récapitulatif hebdomadaire de votre localité</strong>
+        <p className="muted mt">
+          Les baisses de prix relevées cette semaine dans votre ville, envoyées à votre e-mail.
+          {user.cityName ? <> Votre localité : <strong>{user.cityName}</strong> — <Link to="/profil">modifier</Link>.</> : <> Renseignez votre localité dans <Link to="/profil">votre profil</Link> pour l'activer.</>}
+        </p>
+        <button type="button" className="btn primary small" onClick={sendDigest} disabled={digestBusy}>
+          {digestBusy ? 'Envoi…' : 'Recevoir le récapitulatif maintenant'}
+        </button>
+        <p className="help mt">Un seul envoi par semaine (lundi–dimanche). Il est aussi envoyé automatiquement chaque semaine si des baisses sont relevées.</p>
       </div>
       <button className="btn outline small mb" onClick={markAllRead}>Tout marquer comme lu</button>
       {items.length === 0 ? <EmptyState title="Aucune notification">Vous serez notifié des confirmations, nouveaux prix suivis, commentaires et actions de modération.</EmptyState> : (

@@ -9,7 +9,7 @@ import { rateLimit } from '../middleware/rateLimit.js';
 import { asyncHandler, badRequest, notFound, forbidden, clean, intOrNull } from './helpers.js';
 import { priceReportRows, decoratePrice, similarReports } from '../queries.js';
 import { recalculateTrustScore, confirmationWeight, authorLevel } from '../trust.js';
-import { createNotification, notifyFollowers } from '../notify.js';
+import { createNotification, notifyPricePublished } from '../notify.js';
 import { upload, UPLOAD_DIR } from '../uploads.js';
 
 const router = Router();
@@ -21,7 +21,7 @@ router.post(
   authRequired,
   rateLimit('price_report', RL().priceReportsPerHour || 10),
   upload.single('proof'),
-  asyncHandler((req, res) => {
+  asyncHandler(async (req, res) => {
     const medicineId = intOrNull(req.body.medicineId);
     const pharmacyId = intOrNull(req.body.pharmacyId);
     const price = Number(req.body.price);
@@ -62,7 +62,8 @@ router.post(
 
     recalculateTrustScore(id, { actorId: req.user.id, trigger: 'NEW_REPORT' });
     logAudit(req.user.id, 'PRICE_CREATED', 'PRICE_REPORT', id, { medicineId, pharmacyId, price, priceType }, req);
-    notifyFollowers(medicineId, req.user.id, 'Nouveau prix partagé', 'Un nouveau relevé de prix est disponible pour ce médicament.', 'PRICE_REPORT', id);
+    // Suiveurs : alerte « baisse de prix » (e-mail inclus) si le nouveau prix bat le meilleur prix actif, sinon notification générique
+    await notifyPricePublished({ medicineId, pharmacyId, price, reportId: id, excludeUserId: req.user.id, req });
 
     const row = decoratePrice(db.prepare('SELECT * FROM price_report WHERE id = ?').get(id));
     res.status(201).json({

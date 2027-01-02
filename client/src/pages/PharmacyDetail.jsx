@@ -71,6 +71,9 @@ export default function PharmacyDetail() {
           {p.phone && <span className="m">Téléphone : {p.phone}</span>}
           {p.openingHours && <span className="m">🕐 Horaires : {p.openingHours}</span>}
         </div>
+        {p.openingHoursSpecial && (
+          <p className="mt" style={{ marginBottom: 0 }}>🎉 <strong>Jours fériés & horaires spéciaux :</strong> {p.openingHoursSpecial}</p>
+        )}
         {p.description && <p className="mt">{p.description}</p>}
         <div className="meta mt">
           <span className="m">{formatNumber(data.stats?.n || 0)} relevés actifs</span>
@@ -85,6 +88,26 @@ export default function PharmacyDetail() {
           <button className="btn ghost small" onClick={() => navigate('/pharmacies')}>← Retour à l'annuaire</button>
         </div>
       </div>
+
+      {(data.photos || []).length > 0 && (
+        <section className="section">
+          <h2>📸 Photos de la pharmacie</h2>
+          <div className="pharmacy-gallery">
+            {(data.photos || []).map((ph) => (
+              <figure key={ph.id}>
+                <a href={ph.url} target="_blank" rel="noreferrer">
+                  <img src={ph.url} alt={ph.caption || 'Photo de la pharmacie'} loading="lazy" />
+                </a>
+                <figcaption>
+                  {ph.type === 'FRONT' ? '🏪 Devanture' : ph.type === 'INTERIOR' ? '🧴 Intérieur' : '📷 Photo'}
+                  {ph.caption ? ` — ${ph.caption}` : ''}
+                  {ph.source === 'url' ? ' · source : web (Google Maps)' : ''}
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="section">
         <h2>🗺️ Localisation</h2>
@@ -103,6 +126,17 @@ export default function PharmacyDetail() {
             Cette pharmacie n'a pas encore de coordonnées connues : elle n'apparaît donc pas sur la carte. Le bouton « Itinéraire » ci-dessus utilise son adresse.
           </EmptyState>
         )}
+      </section>
+
+      <section className="section">
+        <h2>📱 QR code de la fiche</h2>
+        <div className="card qr-card">
+          <img src={`/api/pharmacies/${id}/qr.png`} alt={`QR code vers la fiche ${p.name}`} width="150" height="150" />
+          <div>
+            <p><strong>À imprimer et afficher en officine.</strong> En scannant ce code, vos clients ouvrent directement la fiche publique de la pharmacie et comparent les prix relevés par la communauté.</p>
+            <a className="btn outline small" href={`/api/pharmacies/${id}/qr.png`} download={`pharmacie-${id}-qr.png`}>⬇ Télécharger le QR code (PNG)</a>
+          </div>
+        </div>
       </section>
 
       <section className="section">
