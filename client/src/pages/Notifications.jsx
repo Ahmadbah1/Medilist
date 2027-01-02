@@ -1,10 +1,11 @@
 // Notifications : nouveau prix suivi, confirmations, commentaires, modération, re-vérification
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, timeAgo } from '../api.js';
 import { useAuth, useToast } from '../AuthContext.jsx';
 import { useAsync } from '../hooks.js';
 import { Loading, EmptyState } from '../components/ui.jsx';
+import { getPushState, subscribePush, unsubscribePush } from '../push.js';
 
 const ICONS = {
   PRICE_CONFIRMED: '✓',
@@ -31,6 +32,31 @@ export default function Notifications() {
       if (r.drops?.length) setTick((t) => t + 1);
     } catch (e) { showToast(e.message, 'error'); }
     finally { setDigestBusy(false); }
+  }
+
+  const [pushState, setPushState] = useState(null);
+  const [pushBusy, setPushBusy] = useState(false);
+
+  useEffect(() => {
+    getPushState().then(setPushState).catch(() => setPushState({ supported: false, permission: 'unsupported', subscribed: false, configured: false }));
+  }, []);
+
+  async function togglePush() {
+    setPushBusy(true);
+    try {
+      if (pushState?.subscribed) {
+        await unsubscribePush();
+        showToast('Notifications push désactivées sur cet appareil.', 'info');
+      } else {
+        await subscribePush();
+        showToast('Notifications push activées sur cet appareil.', 'success');
+      }
+    } catch (e) {
+      showToast(e.message || 'Action impossible.', 'error');
+    } finally {
+      setPushBusy(false);
+      getPushState().then(setPushState).catch(() => {});
+    }
   }
 
   async function markAllRead() {
@@ -69,6 +95,31 @@ export default function Notifications() {
           {digestBusy ? 'Envoi…' : 'Recevoir le récapitulatif maintenant'}
         </button>
         <p className="help mt">Un seul envoi par semaine (lundi–dimanche). Il est aussi envoyé automatiquement chaque semaine si des baisses sont relevées.</p>
+      </div>
+      <div className="card mb">
+        <strong>🔔 Alertes instantanées sur cet appareil (push)</strong>
+        <p className="muted mt">
+          Recevez les baisses de prix des médicaments suivis comme de vraies notifications,
+          même quand l'application est fermée. L'e-mail reste disponible en parallèle.
+        </p>
+        {pushState === null ? (
+          <p className="help mt">Vérification de l'appareil…</p>
+        ) : !pushState.supported ? (
+          <p className="help mt">Non pris en charge par ce navigateur. Sur iPhone, installez d'abord l'app (Partager → « Sur l'écran d'accueil »), puis revenez ici pour activer les notifications.</p>
+        ) : !pushState.configured ? (
+          <p className="help mt">Les notifications push ne sont pas encore activées sur le serveur.</p>
+        ) : pushState.permission === 'denied' ? (
+          <p className="help mt">Notifications bloquées dans les réglages du navigateur pour ce site. Autorisez-les, puis rechargez la page.</p>
+        ) : pushState.subscribed ? (
+          <>
+            <p className="help mt">✅ Activées sur cet appareil.</p>
+            <button type="button" className="btn ghost small mt" onClick={togglePush} disabled={pushBusy}>Désactiver sur cet appareil</button>
+          </>
+        ) : (
+          <button type="button" className="btn primary small mt" onClick={togglePush} disabled={pushBusy}>
+            {pushBusy ? 'Activation…' : 'Activer les notifications push'}
+          </button>
+        )}
       </div>
       <button className="btn outline small mb" onClick={markAllRead}>Tout marquer comme lu</button>
       {items.length === 0 ? <EmptyState title="Aucune notification">Vous serez notifié des confirmations, nouveaux prix suivis, commentaires et actions de modération.</EmptyState> : (

@@ -6,6 +6,7 @@ import { asyncHandler, badRequest, notFound, clean, intOrNull, paginate } from '
 import { priceReportRows, postRows, searchMedicines } from '../queries.js';
 import { recalculateReputation, recalculateTrustScore } from '../trust.js';
 import { createNotification } from '../notify.js';
+import { sendPushToUser } from '../push.js';
 
 const router = Router();
 const ADMIN = ['ADMIN', 'SUPER_ADMIN'];
@@ -325,6 +326,86 @@ router.get(
     sendCsv(res, `medilist-utilisateurs-${stamp}.csv`,
       ['id', 'pseudo', 'email', 'role', 'statut', 'reputation', 'email_verifie', 'localite', 'cree_le', 'derniere_connexion'],
       rows.map((r) => [r.id, r.username, r.email, r.role, r.status, r.reputationScore, r.emailVerified ? 'oui' : 'non', r.cityName, r.createdAt, r.lastLoginAt]));
+  })
+);
+
+// --- Revendications de pharmacie (examen par un administrateur) ---
+const ROLE_RANK_CLAIM = { MEMBER: 0, TRUSTED_CONTRIBUTOR: 1, HEALTH_PROFESSIONAL: 2, PHARMACY: 3, MODERATOR: 4, ADMIN: 5, SUPER_ADMIN: 6 };
+
+router.get(
+  '/pharmacy-claims',
+  asyncHandler((req, res) => {
+    const status = ['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN'].includes(req.query.status) ? req.query.status : 'PENDING';
+    const claims = db
+      .prepare(
+        `SELECT c.id, c.pharmacyId, c.userId, c.message, c.status, c.reviewNote, c.createdAt, c.decidedAt,
+                p.name AS pharmacyName, u.username, u.email, u.role AS userRole, u.createdAt AS userCreatedAt
+           FROM pharmacy_claim c
+           JOIN pharmacy p ON p.id = c.pharmacyId
+           JOIN users u ON u.id = c.userId
+          WHERE c.status = ?
+          ORDER BY c.createdAt ASC`
+      )
+      .all(status);
+    res.json({ claims });
+  })
+);
+
+router.post(
+  '/pharmacy-claims/:id/approve',
+  asyncHandler(async (req, res) => {
+    const id = intOrNull(req.params.id);
+    const claim = db.prepare('SELECT * FROM pharmacy_claim WHERE id = ?').get(id);
+    if (!claim || claim.status !== 'PENDING') return notFound(res, 'Revendication introuvable ou déjà traitée.');
+    const pharmacy = db.prepare('SELECT id, name FROM pharmacy WHERE id = ?').get(claim.pharmacyId);
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(claim.userId);
+    // Membre actif avec rôle OWNER dans la pharmacie
+    const existing = db
+      .prepare('SELECT id FROM pharmacy_member WHERE pharmacyId = ? AND userId = ?')
+      .get(claim.pharmacyId, claim.userId);
+    if (existing) {
+      db.prepare(`UPDATE pharmacy_member SET role = 'OWNER', status = 'ACTIVE', updatedAt = ? WHERE id = ?`).run(now(), existing.id);
+    } else {
+      db.prepare(`INSERT INTO pharmacy_member (pharmacyId, userId, role, status) VALUES (?,?, 'OWNER', 'ACTIVE')`)
+        .run(claim.pharmacyId, claim.userId);
+    }
+    // Promotion du rôle global en PHARMACY s'il est inférieur (relu en base à chaque requête)
+    if (user && (ROLE_RANK_CLAIM[user.role] ?? 0) < ROLE_RANK_CLAIM.PHARMACY) {
+      db.prepare('UPDATE users SET role = ? WHERE id = ?').run('PHARMACY', user.id);
+    }
+    db.prepare(`UPDATE pharmacy_claim SET status = 'APPROVED', reviewedBy = ?, decidedAt = ? WHERE id = ?`)
+      .run(req.user.id, now(), id);
+    logAudit(req.user.id, 'PHARMACY_CLAIM_APPROVED', 'PHARMACY', claim.pharmacyId, { claimId: id, userId: claim.userId }, req);
+    const nom = pharmacy?.name || 'votre pharmacie';
+    createNotification(claim.userId, 'SYSTEM', '🏪 Revendication approuvée', `Vous gérez désormais la fiche « ${nom} ». Bienvenue dans l’espace pharmacie !`, 'PHARMACY', claim.pharmacyId);
+    sendPushToUser(claim.userId, {
+      title: '🏪 Revendication approuvée',
+      body: `Vous gérez désormais la fiche « ${nom} ».`,
+      url: '/espace-pharmacie'
+    }).catch(() => {});
+    res.json({ ok: true });
+  })
+);
+
+router.post(
+  '/pharmacy-claims/:id/reject',
+  asyncHandler(async (req, res) => {
+    const id = intOrNull(req.params.id);
+    const claim = db.prepare('SELECT * FROM pharmacy_claim WHERE id = ?').get(id);
+    if (!claim || claim.status !== 'PENDING') return notFound(res, 'Revendication introuvable ou déjà traitée.');
+    const pharmacy = db.prepare('SELECT id, name FROM pharmacy WHERE id = ?').get(claim.pharmacyId);
+    const note = clean(req.body.note, 500) || null;
+    db.prepare(`UPDATE pharmacy_claim SET status = 'REJECTED', reviewedBy = ?, reviewNote = ?, decidedAt = ? WHERE id = ?`)
+      .run(req.user.id, note, now(), id);
+    logAudit(req.user.id, 'PHARMACY_CLAIM_REJECTED', 'PHARMACY', claim.pharmacyId, { claimId: id, userId: claim.userId, note }, req);
+    const nom = pharmacy?.name || 'la pharmacie';
+    createNotification(claim.userId, 'SYSTEM', '🏪 Revendication non retenue', `Votre demande pour « ${nom} » n’a pas été acceptée.${note ? ` Motif : ${note}` : ''} Vous pouvez présenter une nouvelle demande avec davantage d’informations.`, 'PHARMACY', claim.pharmacyId);
+    sendPushToUser(claim.userId, {
+      title: '🏪 Revendication non retenue',
+      body: `Votre demande pour « ${nom} » n’a pas été acceptée.${note ? ` Motif : ${note}` : ''}`,
+      url: `/pharmacies/${claim.pharmacyId}`
+    }).catch(() => {});
+    res.json({ ok: true });
   })
 );
 

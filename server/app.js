@@ -31,6 +31,8 @@ import searchRoutes from './routes/search.js';
 import statsRoutes from './routes/stats.js';
 import moderationRoutes from './routes/moderation.js';
 import adminRoutes from './routes/admin.js';
+import pushRoutes from './routes/push.js';
+import { pushConfigured, pushPublicKey } from './push.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const CLIENT_DIST = join(__dirname, '..', 'client', 'dist');
@@ -86,7 +88,9 @@ app.get('/api/meta', (req, res) => {
     language: getConfig('language'),
     demoMode: getConfig('demo_mode') === '1' || getConfig('demo_mode') === 1,
     googleAuth: googleConfigured(),
-    mailConfigured: isMailConfigured()
+    mailConfigured: isMailConfigured(),
+    pushConfigured: pushConfigured(),
+    pushPublicKey: pushPublicKey()
   });
 });
 
@@ -101,6 +105,7 @@ app.use('/api/notifications', notificationsRoutes);
 app.use('/api/reports', reportsRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/me', meRoutes);
+app.use('/api/push', pushRoutes);
 app.use('/api/avatars', avatarsRoutes);
 app.use('/api/pharmacy-photos', pharmacyPhotosRoutes);
 app.use('/api/geography', geographyRoutes);

@@ -31,7 +31,7 @@ export default function Admin() {
       <div className="tabs">
         {[
           ['dashboard', 'Dashboard'], ['users', 'Utilisateurs'], ['medicines', 'Médicaments'], ['categories', 'Catégories'],
-          ['pharmacies', 'Pharmacies'], ['prices', 'Prix'], ['geo', 'Régions / Villes / Quartiers'], ['reports', 'Signalements'],
+          ['pharmacies', 'Pharmacies'], ['claims', 'Revendications'], ['prices', 'Prix'], ['geo', 'Régions / Villes / Quartiers'], ['reports', 'Signalements'],
           ['moderators', 'Modérateurs'], ['stats', 'Statistiques'], ['config', 'Configuration']
         ].map(([k, label]) => <button key={k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{label}</button>)}
       </div>
@@ -41,6 +41,7 @@ export default function Admin() {
       {tab === 'medicines' && <Medicines onChanged={changed} />}
       {tab === 'categories' && <Categories onChanged={changed} />}
       {tab === 'pharmacies' && <PharmaciesAdmin onChanged={changed} />}
+      {tab === 'claims' && <PharmacyClaims onChanged={changed} />}
       {tab === 'prices' && <PricesAdmin />}
       {tab === 'geo' && <GeoAdmin onChanged={changed} />}
       {tab === 'reports' && <ReportsAdmin />}
@@ -361,6 +362,69 @@ function PharmaciesAdmin({ onChanged }) {
           </tr>
         ))}</tbody>
       </table>
+    </div>
+  );
+}
+
+function PharmacyClaims({ onChanged }) {
+  const { showToast } = useToast();
+  const [status, setStatus] = useState('PENDING');
+  const [tick, setTick] = useState(0);
+  const { data, loading } = useAsync(() => api.get(`/admin/pharmacy-claims?status=${status}`), [status, tick]);
+
+  async function act(claim, action) {
+    let note = null;
+    if (action === 'reject') {
+      note = window.prompt('Motif du refus (visible par le demandeur) :', '');
+      if (note === null) return;
+    } else if (!window.confirm(`Approuver la revendication de ${claim.username} pour « ${claim.pharmacyName} » ? Cette personne deviendra gestionnaire de la fiche.`)) {
+      return;
+    }
+    try {
+      await api.post(`/admin/pharmacy-claims/${claim.id}/${action}`, note ? { note } : {});
+      showToast(action === 'approve' ? 'Revendication approuvée : la personne gère désormais la fiche.' : 'Revendication refusée.', 'success');
+      setTick((t) => t + 1);
+      if (onChanged) onChanged();
+    } catch (e) {
+      showToast(e.message || 'Action impossible.', 'error');
+    }
+  }
+
+  if (loading) return <Loading />;
+  const claims = data?.claims || [];
+  return (
+    <div>
+      <div className="tabs">
+        {[['PENDING', 'En attente'], ['APPROVED', 'Approuvées'], ['REJECTED', 'Refusées'], ['WITHDRAWN', 'Retirées']].map(([k, l]) => (
+          <button key={k} className={status === k ? 'active' : ''} onClick={() => setStatus(k)}>{l}</button>
+        ))}
+      </div>
+      {claims.length === 0 ? (
+        <EmptyState title="Aucune revendication">Aucune demande dans cette catégorie.</EmptyState>
+      ) : (
+        <div className="grid">
+          {claims.map((c) => (
+            <div key={c.id} className="card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                <strong>🏪 {c.pharmacyName}</strong>
+                <span className="badge">{c.status}</span>
+              </div>
+              <p className="help mt">
+                Demande de <strong>{c.username}</strong> ({c.email}) — rôle actuel : {c.userRole} — compte créé le{' '}
+                {new Date(c.userCreatedAt.replace(' ', 'T')).toLocaleDateString('fr-FR')}
+              </p>
+              {c.message && <p className="muted mt">« {c.message} »</p>}
+              {c.reviewNote && <p className="mt">Motif du refus : {c.reviewNote}</p>}
+              {c.status === 'PENDING' && (
+                <div className="mt" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button type="button" className="btn primary small" onClick={() => act(c, 'approve')}>✅ Approuver</button>
+                  <button type="button" className="btn danger small" onClick={() => act(c, 'reject')}>⛔ Refuser</button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

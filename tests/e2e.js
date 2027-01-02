@@ -3,7 +3,11 @@
 // Usage : npm test   (ou : node tests/e2e.js)   — variables : E2E_PORT (défaut 3199)
 
 import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { generateKeyPairSync } from 'node:crypto';
 import { createServer } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
+import selfsigned from 'selfsigned';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -29,6 +33,10 @@ const googleStub = createServer((req, res) => {
   res.end('{}');
 });
 await new Promise((r) => googleStub.listen(GOOGLE_STUB_PORT, '127.0.0.1', r));
+
+// Clés VAPID éphémères générées à chaque exécution (aucun secret commité) :
+// le serveur de test reçoit la clé publique/privée pour les tests push.
+const vapidTest = createRequire(import.meta.url)('web-push').generateVAPIDKeys();
 
 
 let passed = 0;
@@ -106,7 +114,7 @@ async function waitHealth(proc, port = PORT) {
 
 const proc = spawn(process.execPath, ['server/index.js'], {
   cwd: join(process.cwd()),
-  env: { ...process.env, PORT: String(PORT), MEDILIST_DB: dbPath, NODE_ENV: 'test', SMTP_HOST: '', SMTP_USER: '', SMTP_PASS: '', GOOGLE_CLIENT_ID: 'test-client-id', GOOGLE_CLIENT_SECRET: 'test-client-secret', GOOGLE_TOKEN_URL: `http://127.0.0.1:${GOOGLE_STUB_PORT}/token`, GOOGLE_USERINFO_URL: `http://127.0.0.1:${GOOGLE_STUB_PORT}/userinfo`, APP_URL: '' },
+  env: { ...process.env, PORT: String(PORT), MEDILIST_DB: dbPath, NODE_ENV: 'test', SMTP_HOST: '', SMTP_USER: '', SMTP_PASS: '', GOOGLE_CLIENT_ID: 'test-client-id', GOOGLE_CLIENT_SECRET: 'test-client-secret', GOOGLE_TOKEN_URL: `http://127.0.0.1:${GOOGLE_STUB_PORT}/token`, GOOGLE_USERINFO_URL: `http://127.0.0.1:${GOOGLE_STUB_PORT}/userinfo`, APP_URL: '', VAPID_PUBLIC_KEY: vapidTest.publicKey, VAPID_PRIVATE_KEY: vapidTest.privateKey, VAPID_SUBJECT: 'mailto:test@medilist.test', NODE_TLS_REJECT_UNAUTHORIZED: '0' },
   stdio: ['ignore', 'pipe', 'pipe']
 });
 let serverLog = '';
@@ -609,6 +617,139 @@ try {
     check('Export CSV prix : en-têtes + lignes', rr.status === 200 && String(rr.text || '').includes('medicament') && String(rr.text || '').includes('trust_score'));
     rr = await adm.get('/admin/export/users.csv');
     check('Export CSV utilisateurs : en-têtes', rr.status === 200 && String(rr.text || '').includes('pseudo'));
+  }
+
+
+  // --- Notifications push (PWA) + revendication de pharmacie ---
+  {
+    // Puits local simulant un service push : capture les requêtes (chiffrées)
+    const pushHits = [];
+    const sinkCert = await selfsigned.generate([{ name: 'commonName', value: '127.0.0.1' }], { days: 1 });
+    const pushSink = createHttpsServer({ key: sinkCert.private, cert: sinkCert.cert }, (req, res) => {
+      let body = '';
+      req.on('data', (c) => { body += c; });
+      req.on('end', () => {
+        pushHits.push({ url: req.url, headers: req.headers, body });
+        res.statusCode = 201;
+        res.end();
+      });
+    });
+    await new Promise((r) => pushSink.listen(0, '127.0.0.1', r));
+    const sinkPort = pushSink.address().port;
+    const watcherHits = () => pushHits.filter((h) => h.url.includes('/push/watcher')).length;
+
+    function fakeSubscriptionKeys() {
+      const pair = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+      const der = pair.publicKey.export({ type: 'spki', format: 'der' });
+      const raw = der.subarray(der.length - 65);
+      return {
+        p256dh: raw.toString('base64url'),
+        auth: Buffer.from('0123456789abcdef').toString('base64url')
+      };
+    }
+
+    let r = await visitor.get('/meta');
+    check('Push : meta expose la configuration', r.json.pushConfigured === true && typeof r.json.pushPublicKey === 'string' && r.json.pushPublicKey.length > 40);
+    r = await visitor.get('/push/status');
+    check('Push : statut public', r.status === 200 && r.json.configured === true);
+
+    const { client: memP } = await loginAs('member');
+    const endpoint = `https://127.0.0.1:${sinkPort}/push/appareil-test`;
+    r = await visitor.post('/push/subscribe', { endpoint, keys: fakeSubscriptionKeys() });
+    check('Push : abonnement anonyme refusé (401)', r.status === 401);
+    r = await memP.post('/push/subscribe', { endpoint, keys: fakeSubscriptionKeys() });
+    check('Push : abonnement enregistré -> 200', r.status === 200, JSON.stringify(r.json));
+    r = await memP.post('/push/subscribe', { endpoint, keys: fakeSubscriptionKeys() });
+    check('Push : ré-abonnement même endpoint -> 200 (upsert)', r.status === 200);
+    r = await memP.post('/push/subscribe', { endpoint: 'http://evil.example.com/x', keys: fakeSubscriptionKeys() });
+    check('Push : endpoint distant en clair refusé (400)', r.status === 400);
+
+    // Suiveur abonné au push : une baisse de prix doit déclencher un envoi réel
+    const pushWatcher = new Client();
+    r = await pushWatcher.post('/auth/register', { username: 'push.watch', email: 'push.watch@exemple.cm', password: 'motdepasse42', consent: true });
+    if (r.json.devToken) await pushWatcher.post('/auth/verify-email', { token: r.json.devToken });
+    await pushWatcher.post('/medicines/1/follow', {});
+    const wpEndpoint = `https://127.0.0.1:${sinkPort}/push/watcher`;
+    r = await pushWatcher.post('/push/subscribe', { endpoint: wpEndpoint, keys: fakeSubscriptionKeys() });
+    check('Push : watcher abonné -> 200', r.status === 200);
+
+    const { client: pharmo2 } = await loginAs('pharmacienne');
+    async function publishMed1b(client, price) {
+      const f = new FormData();
+      f.append('medicineId', '1'); f.append('pharmacyId', '1'); f.append('price', String(price));
+      f.append('availability', 'AVAILABLE'); f.append('priceType', 'REGULAR');
+      f.append('observedAt', '2026-12-29 10:00:00');
+      return client.postForm('/prices', f);
+    }
+    // Meilleur prix actif après les tests précédents : 399 — on publie 350
+    r = await publishMed1b(pharmo2, 350);
+    check('Push : baisse publiée (350 < 399) -> 201', r.status === 201, JSON.stringify(r.json).slice(0, 150));
+    for (let i = 0; i < 25 && watcherHits() === 0; i++) await new Promise((res) => setTimeout(res, 200));
+    const hit = pushHits.find((h) => h.url.includes('/push/watcher'));
+    check('Push : requête envoyée au service de l’appareil du watcher', Boolean(hit));
+    check('Push : en-tête VAPID présent + corps chiffré', Boolean(hit) && Boolean(hit.headers.authorization) && hit.body.length > 0);
+
+    r = await pushWatcher.post('/push/unsubscribe', { endpoint: wpEndpoint });
+    check('Push : désabonnement -> 200', r.status === 200);
+    const hitsBefore = watcherHits();
+    r = await publishMed1b(pharmo2, 320);
+    check('Push : nouvelle baisse publiée (320) -> 201', r.status === 201);
+    await new Promise((res) => setTimeout(res, 800));
+    check('Push : aucun envoi au watcher après désabonnement', watcherHits() === hitsBefore, `${watcherHits()} vs ${hitsBefore}`);
+
+    pushSink.close();
+
+    // --- Revendication de pharmacie ---
+    const { client: claimer, user: claimerUser } = await loginAs('member2');
+    r = await visitor.post('/pharmacies/2/claims', { message: 'Je suis le pharmacien.' });
+    check('Revendication : anonyme refusé (401)', r.status === 401);
+    r = await claimer.post('/pharmacies/99999/claims', { message: 'Test' });
+    check('Revendication : pharmacie inexistante -> 404', r.status === 404);
+    r = await claimer.post('/pharmacies/2/claims', { message: 'Pharmacien titulaire, registre disponible.' });
+    check('Revendication : demande créée -> 201 PENDING', r.status === 201 && r.json.claim?.status === 'PENDING', JSON.stringify(r.json).slice(0, 150));
+    const claimId = r.json.claim?.id;
+    r = await claimer.post('/pharmacies/2/claims', { message: 'Doublon' });
+    check('Revendication : doublon en attente -> 409', r.status === 409);
+    r = await claimer.get('/pharmacies/2/my-claim');
+    check('Revendication : my-claim PENDING, pas encore gestionnaire', r.json.claim?.status === 'PENDING' && r.json.canManage === false);
+    r = await claimer.get('/me/pharmacy-claims');
+    check('Revendication : listée dans « mes demandes »', (r.json.claims || []).some((c) => c.id === claimId));
+
+    const { client: adm2 } = await loginAs('admin');
+    r = await claimer.get('/admin/pharmacy-claims');
+    check('Revendication : membre sans accès admin (403)', r.status === 403);
+    r = await adm2.get('/admin/pharmacy-claims?status=PENDING');
+    check('Revendication : admin voit la demande en attente', (r.json.claims || []).some((c) => c.id === claimId && Boolean(c.pharmacyName)));
+
+    r = await adm2.post(`/admin/pharmacy-claims/${claimId}/approve`, {});
+    check('Revendication : approbation admin -> 200', r.status === 200, JSON.stringify(r.json));
+    r = await claimer.get('/pharmacies/2/my-claim');
+    check('Revendication : claimant devient OWNER gestionnaire', r.json.memberRole === 'OWNER' && r.json.canManage === true);
+    r = await claimer.post('/pharmacies/2/claims', { message: 'Encore' });
+    check('Revendication : déjà membre -> 409', r.status === 409);
+    r = await adm2.get('/admin/users?limit=100');
+    const claimerRow = (r.json.users || r.json.items || []).find((u) => u.id === claimerUser.id);
+    check('Revendication : rôle global promu PHARMACY', claimerRow?.role === 'PHARMACY', JSON.stringify(claimerRow?.role));
+    r = await claimer.get('/notifications?limit=100');
+    check('Revendication : notification d’approbation reçue', (r.json.notifications || []).some((n) => (n.title || '').includes('Revendication approuvée')));
+
+    // Rejet motivé, nouvelle demande, puis retrait
+    const claimer3 = new Client();
+    r = await claimer3.post('/auth/register', { username: 'membre.refuse', email: 'membre.refuse@exemple.cm', password: 'motdepasse42', consent: true });
+    if (r.json.devToken) await claimer3.post('/auth/verify-email', { token: r.json.devToken });
+    r = await claimer3.post('/pharmacies/3/claims', { message: 'Gérant de cette pharmacie depuis 2019.' });
+    const claimId3 = r.json.claim?.id;
+    check('Revendication : 2e demande créée -> 201', r.status === 201);
+    r = await adm2.post(`/admin/pharmacy-claims/${claimId3}/reject`, { note: 'Justificatif insuffisant, joignez le registre de commerce.' });
+    check('Revendication : rejet admin -> 200', r.status === 200);
+    r = await claimer3.get('/pharmacies/3/my-claim');
+    check('Revendication : REJECTED + motif visible', r.json.claim?.status === 'REJECTED' && (r.json.claim?.reviewNote || '').includes('registre'));
+    r = await claimer3.post('/pharmacies/3/claims', { message: 'Cette fois avec justificatif complet.' });
+    check('Revendication : nouvelle demande après refus -> 201', r.status === 201);
+    r = await claimer3.del('/pharmacies/3/my-claim');
+    check('Revendication : retrait de la demande -> 200', r.status === 200);
+    r = await claimer3.get('/pharmacies/3/my-claim');
+    check('Revendication : WITHDRAWN après retrait', r.json.claim?.status === 'WITHDRAWN');
   }
 
 } catch (e) {
